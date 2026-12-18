@@ -232,6 +232,94 @@ def test_prepared_booking_cannot_be_called_booked():
         _restore(folder, previous)
 
 
+def _scripted_agent(replies, tool_results):
+    calls = {"n": 0}
+    original_llm = brain.llm_call
+    original_tool = brain.tools.run_tool
+
+    def fake_llm(messages, tool_defs):
+        calls["n"] += 1
+        return replies[calls["n"] - 1]
+
+    def fake_tool(name, args):
+        return tool_results[name]
+
+    brain.llm_call = fake_llm
+    brain.tools.run_tool = fake_tool
+    return original_llm, original_tool
+
+
+def test_closing_lines_for_saved_draft_and_red_preflight():
+    folder, previous = _use_temp_data()
+    try:
+        original_llm, original_tool = _scripted_agent(
+            [
+                {
+                    "tool_calls": [{
+                        "id": "call_draft",
+                        "type": "function",
+                        "function": {"name": "save_gmail_draft", "arguments": "{}"},
+                    }],
+                },
+                {"content": "The reply is ready for you.", "tool_calls": None},
+            ],
+            {"save_gmail_draft": {"ok": True, "folder": "[Gmail]/Drafts"}},
+        )
+        try:
+            saved = brain.run_agent(user_message="Please draft the MA 35 reply.")
+        finally:
+            brain.llm_call = original_llm
+            brain.tools.run_tool = original_tool
+        assert saved["reply"].endswith(brain.DRAFT_IN_GMAIL)
+        assert saved["reply"].count(brain.DRAFT_IN_GMAIL) == 1
+
+        original_llm, original_tool = _scripted_agent(
+            [
+                {"content": "The draft is in Gmail. Review it and send it yourself.", "tool_calls": None},
+            ],
+            {},
+        )
+        try:
+            already = brain.run_agent(user_message="Again")
+        finally:
+            brain.llm_call = original_llm
+            brain.tools.run_tool = original_tool
+        assert already["reply"].count(brain.DRAFT_IN_GMAIL) == 1
+
+        red = {
+            "status": "red",
+            "blocking": [
+                {"status": "fail", "fix": "Add 1820.96 € so the balance covers 722.58 € × 12 = 8,670.96 €."},
+                {"status": "missing", "fix": "Add a biometric photo, 35×45 mm."},
+                {"status": "missing", "fix": "Add a biometric photo, 35×45 mm."},
+            ],
+        }
+        original_llm, original_tool = _scripted_agent(
+            [
+                {
+                    "tool_calls": [{
+                        "id": "call_check",
+                        "type": "function",
+                        "function": {"name": "run_preflight", "arguments": "{}"},
+                    }],
+                },
+                {"content": "I looked at the documents.", "tool_calls": None},
+            ],
+            {"run_preflight": red},
+        )
+        try:
+            stopped = brain.run_agent(user_message="Prepare the reply.")
+        finally:
+            brain.llm_call = original_llm
+            brain.tools.run_tool = original_tool
+        assert brain.DRAFT_IN_GMAIL not in stopped["reply"]
+        assert "1820.96 €" in stopped["reply"]
+        assert "35×45 mm" in stopped["reply"]
+        assert stopped["reply"].count("35×45 mm") == 1
+    finally:
+        _restore(folder, previous)
+
+
 if __name__ == "__main__":
     test_system_prompt_is_the_file()
     test_context_keeps_only_emails_written_in_the_letter()
@@ -239,4 +327,5 @@ if __name__ == "__main__":
     test_repeated_tool_is_blocked_until_data_changes()
     test_llm_call_retries_then_raises()
     test_prepared_booking_cannot_be_called_booked()
+    test_closing_lines_for_saved_draft_and_red_preflight()
     print("OK: fake llm_call, tool then text, duplicate blocked, retries, no network")
