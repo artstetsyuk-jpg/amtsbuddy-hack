@@ -48,9 +48,16 @@ def find_appointment(person_id, station=None, start_url=None, headless=False):
         }
     if not any(chosen in name or name in chosen for name in knowledge.POLICE_STATIONS):
         return {"ok": False, "reply": f"{chosen} is not one of the 13 Vienna police stations."}
-    url = start_url or BOOKING_URL
+    url = start_url or _with_english(BOOKING_URL)
     keep_open = not headless and start_url is None
     return _run(profile, chosen, url, headless, keep_open)
+
+
+def _with_english(url):
+    if "locale=" in url:
+        return url
+    join = "&" if "?" in url else "?"
+    return url + join + "locale=en"
 
 
 def _run(profile, station, url, headless, keep_open):
@@ -60,8 +67,11 @@ def _run(profile, station, url, headless, keep_open):
     if keep_open:
         _OPEN.append((playwright, browser))
     page = browser.new_page()
+    page.set_default_timeout(20000)
     try:
-        page.goto(url)
+        page.goto(url, wait_until="domcontentloaded", timeout=60000)
+        if not _wait_for_form(page):
+            return _layout(page, "the state dropdown")
         problem = _fill_form(page, profile, station)
         if problem:
             return problem
@@ -137,6 +147,20 @@ def _fill_form(page, profile, station):
     return None
 
 
+def _wait_for_form(page):
+    """The appointment form is drawn after the first HTML arrives."""
+    try:
+        page.wait_for_function(
+            """() => [...document.querySelectorAll('select')].some(select =>
+              [...select.options].some(option => (option.text || '').trim() === 'Wien')
+            )""",
+            timeout=20000,
+        )
+    except Exception:
+        return False
+    return True
+
+
 def _choose_state(page):
     selects = page.locator("select")
     for index in range(selects.count()):
@@ -151,12 +175,14 @@ def _choose_state(page):
 
 
 def _choose_topic(page):
-    box = page.locator("input[type='text']:visible")
+    box = page.locator("input.schlagwortinput:not(.tt-hint):visible")
+    if box.count() == 0:
+        box = page.locator("input[type='text']:visible:not([readonly])")
     try:
-        box.first.wait_for(state="visible", timeout=4000)
+        box.first.wait_for(state="visible", timeout=8000)
+        box.first.fill("ID Austria")
     except Exception:
         return False
-    box.first.fill("ID Austria")
     hit = page.get_by_text("ID Austria – Registration", exact=True)
     try:
         hit.wait_for(state="visible", timeout=4000)

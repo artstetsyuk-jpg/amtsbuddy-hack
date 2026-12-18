@@ -1,6 +1,7 @@
 """Agent loop. Talks to an OpenAI-compatible chat API and runs tools."""
 
 import json
+import re
 import time
 
 import requests
@@ -14,6 +15,8 @@ RETRY_STATUSES = (429, 500, 503)
 RETRY_WAITS = (5, 15)
 NOT_BOOKED_YET = "👉 Not booked yet – press ✅ Book it"
 DRAFT_IN_GMAIL = "The draft is in Gmail. Review it and send it yourself."
+BOOKING_UNREAD = "I couldn't read the booking page right now. You can check citizen.bmi.gv.at yourself."
+_NO_SLOTS = re.compile(r"no free slots|no free weekday|no slots|aren't any slots|no appointments", re.I)
 
 
 class AIBusy(Exception):
@@ -180,6 +183,26 @@ def _close_reply(reply, turn):
     return reply
 
 
+def _honest_booking(reply, turn):
+    """A booking error is not an empty calendar."""
+    errored = False
+    empty_list = False
+    for name, result in turn:
+        if name != "find_appointment" or not isinstance(result, dict):
+            continue
+        slots = result.get("slots")
+        if result.get("ok") and isinstance(slots, list) and len(slots) == 0:
+            empty_list = True
+        if result.get("ok") is False or result.get("error"):
+            errored = True
+    if errored:
+        return BOOKING_UNREAD
+    if empty_list or not reply:
+        return reply
+    kept = [line for line in reply.splitlines() if not _NO_SLOTS.search(line)]
+    return "\n".join(kept).strip()
+
+
 def _guard_reply(reply):
     """The model must not claim a prepared booking or email is already done."""
     booking_prepared, email_prepared = _only_prepared(storage.get_plan())
@@ -291,6 +314,7 @@ def run_agent(user_message=None, event=None, channel="web", max_steps=8, prior_t
 
     reply = _close_reply(reply, turn)
     reply = _guard_reply(reply)
+    reply = _honest_booking(reply, turn)
     if user_message:
         storage.append_message({
             "role": "user",

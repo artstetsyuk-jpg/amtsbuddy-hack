@@ -672,8 +672,17 @@ def _ingest(dest, name, suffix, demo):
     try:
         from agent.pipeline import handle_upload
         result = handle_upload(str(dest), channel="web")
-    except Exception:
+    except Exception as exc:
         log.exception("upload pipeline failed")
+        if not demo:
+            return {
+                "ok": False,
+                "demo": False,
+                "type": "",
+                "reply": "The file could not be checked. Nothing was stored as demo data.",
+                "error": str(exc).splitlines()[0],
+                "actions": [],
+            }
         return _sample_file(dest, name, suffix)
     if not isinstance(result, dict):
         return _sample_file(dest, name, suffix)

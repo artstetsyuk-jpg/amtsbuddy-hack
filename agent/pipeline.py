@@ -29,21 +29,27 @@ def handle_upload(path, channel="web"):
     if _can_draft(preflight_result) and storage.list_letters():
         letters = storage.list_letters()
         letter = letters[-1] if letters else {}
-        pack = submission_pack.build_submission_pack(
-            storage.get_profile(),
-            _pack_documents(),
-            purpose="Nachreichung von Unterlagen",
-            reference_number=letter.get("reference_number"),
-            letter_date=letter.get("letter_date") or letter.get("date"),
-            requested_types=letter.get("required_documents") or None,
-            preflight_result=preflight_result,
-            out_dir=str(config.OUTPUT_DIR),
-        )
-        extra = [pack["pdf_path"]] if pack and pack.get("pdf_path") else []
-        draft = tools.run_tool("draft_email", {
-            "purpose": "Nachreichung von Unterlagen",
-            "extra_files": extra,
-        })
+        try:
+            pack = submission_pack.build_submission_pack(
+                storage.get_profile(),
+                _pack_documents(),
+                purpose="Nachreichung von Unterlagen",
+                reference_number=letter.get("reference_number"),
+                letter_date=letter.get("letter_date") or letter.get("date"),
+                requested_types=letter.get("required_documents") or None,
+                preflight_result=preflight_result,
+                out_dir=str(config.OUTPUT_DIR),
+            )
+        except Exception as exc:
+            pack = {"error": str(exc).splitlines()[0]}
+        extra = [pack["pdf_path"]] if isinstance(pack, dict) and pack.get("pdf_path") else []
+        try:
+            draft = tools.run_tool("draft_email", {
+                "purpose": "Nachreichung von Unterlagen",
+                "extra_files": extra,
+            })
+        except Exception as exc:
+            draft = {"ok": False, "error": str(exc).splitlines()[0]}
 
     storage.update_state(
         last_upload=received,
