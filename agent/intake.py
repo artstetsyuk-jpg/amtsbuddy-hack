@@ -1,6 +1,7 @@
 """Read a file the person sent, classify it, and store a document or a letter."""
 
 import base64
+import hashlib
 import re
 from pathlib import Path
 
@@ -39,6 +40,10 @@ VAULT_TYPES = {
     "other": "other",
 }
 
+UNREADABLE_PHOTO = "I can't read this photo. Please take a sharper one or upload the PDF."
+_PHOTO_TEXT = {}
+_UNCLEAR = ("can't read", "cannot read", "unreadable", "unclear", "too blurry", "not readable")
+
 _EMAIL = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
 _DATE = re.compile(r"\d{1,2}\.\d{1,2}\.\d{4}")
 _GZ = re.compile(r"Gesch[aä]ftszahl:?\s*([A-Za-z0-9]+(?:[/\-][A-Za-z0-9]+)+)", re.I)
@@ -68,7 +73,7 @@ def read_file(path):
     if suffix == ".txt":
         return {"ok": True, "kind": "text", "text": file_path.read_text(encoding="utf-8"), "path": str(file_path)}
     if suffix in (".jpg", ".jpeg", ".png"):
-        return {"ok": True, "kind": "image", "text": "", "path": str(file_path)}
+        return {"ok": True, "kind": "image", "text": _image_to_text(file_path), "path": str(file_path)}
     return {"ok": False, "error": f"Cannot read {suffix or 'this file'}"}
 
 
@@ -97,12 +102,26 @@ def image_message(path):
 
 
 def _image_to_text(path):
+    """Transcribe a photo once. The same bytes are not sent to the model again."""
+    key = hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    if key in _PHOTO_TEXT:
+        return _PHOTO_TEXT[key]
     from agent import brain
     message = brain.llm_call([image_message(path)], None)
     content = message.get("content") if isinstance(message, dict) else ""
-    if isinstance(content, str):
-        return content
-    return ""
+    text = content if isinstance(content, str) else ""
+    _PHOTO_TEXT[key] = text
+    return text
+
+
+def photo_is_unclear(text):
+    cleaned = (text or "").strip()
+    if not cleaned:
+        return True
+    lowered = cleaned.lower()
+    if lowered in ("photo", "portrait"):
+        return False
+    return any(marker in lowered for marker in _UNCLEAR)
 
 
 def classify_document(text):
@@ -422,6 +441,8 @@ def receive_file(path):
     if not read.get("ok"):
         return read
     text = read.get("text") or ""
+    if _is_image(read["path"]) and photo_is_unclear(text):
+        return {"ok": False, "error": UNREADABLE_PHOTO, "reply": UNREADABLE_PHOTO}
     classified = classify_document(text)
     if _is_image(read["path"]):
         classified["type"] = image_type(read["path"], text)

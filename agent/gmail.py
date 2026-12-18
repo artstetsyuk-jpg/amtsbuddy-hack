@@ -75,7 +75,46 @@ def save_gmail_draft(draft):
         mime, _encoding = mimetypes.guess_type(path.name)
         maintype, subtype = (mime or "application/octet-stream").split("/", 1)
         message.add_attachment(path.read_bytes(), maintype=maintype, subtype=subtype, filename=path.name)
-    return _append_draft(message.as_bytes())
+    saved = _append_draft(message.as_bytes())
+    if saved.get("ok"):
+        _drop_older_drafts(_case_number(draft.get("subject") or ""))
+    return saved
+
+
+def _case_number(subject):
+    if not subject.startswith("GZ "):
+        return ""
+    return subject[3:].split(" – ", 1)[0].strip()
+
+
+def _drop_older_drafts(case_number):
+    """After the new draft is saved, remove only our older draft for the same GZ."""
+    if not case_number or not config.GMAIL_ADDRESS or not config.GMAIL_APP_PASSWORD:
+        return
+    import imaplib
+    imap = imaplib.IMAP4_SSL("imap.gmail.com")
+    try:
+        imap.login(config.GMAIL_ADDRESS, config.GMAIL_APP_PASSWORD)
+        imap.select(DRAFTS_FOLDER)
+        typ, data = imap.search(None, "HEADER", "X-AmtsBuddy", "1")
+        ids = (data[0] or b"").split() if typ == "OK" and data else []
+        ours = []
+        for msg_id in ids:
+            typ, fetched = imap.fetch(msg_id, "(BODY.PEEK[HEADER.FIELDS (SUBJECT X-AMTSBUDDY)])")
+            header = ""
+            if fetched and isinstance(fetched[0], tuple) and fetched[0][1]:
+                header = fetched[0][1].decode("utf-8", errors="replace")
+            if "x-amtsbuddy" in header.lower() and case_number in header:
+                ours.append(msg_id)
+        for msg_id in ours[:-1]:
+            imap.store(msg_id, "+FLAGS", "\\Deleted")
+        if len(ours) > 1:
+            imap.expunge()
+    finally:
+        try:
+            imap.logout()
+        except Exception:
+            pass
 
 
 def _append_draft(raw):
