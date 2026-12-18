@@ -9,6 +9,7 @@ import json
 import logging
 import uuid
 from contextlib import asynccontextmanager
+from datetime import datetime
 from pathlib import Path
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
@@ -107,7 +108,7 @@ def plan():
         payload = _olena_snapshot()
         demo = True
     payload["demo"] = demo
-    return _envelope(payload)
+    return _envelope(_decorate(payload))
 
 
 @app.get("/api/activity")
@@ -181,7 +182,8 @@ async def upload(file: UploadFile = File(...)):
     if not isinstance(reply, str):
         reply = json.dumps(reply, ensure_ascii=False)
     actions = result.get("actions") or ["Saved the upload"]
-    _remember_upload(name, reply, actions)
+    shown = result.get("display_name") or name
+    _remember_upload(shown, reply, actions)
     return _envelope({
         "ok": bool(result.get("ok", True)),
         "demo": demo or bool(result.get("demo")),
@@ -260,6 +262,255 @@ def _recent_messages():
         return []
 
 
+_MONTHS = (
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December",
+)
+_LETTER_ORDER = (
+    "health_insurance",
+    "rental_contract",
+    "enrolment_confirmation",
+    "study_success",
+    "financial_proof",
+)
+_LABELS = {
+    "health_insurance": "Health insurance",
+    "rental_contract": "Rental contract",
+    "enrolment_confirmation": "Enrolment confirmation",
+    "study_success": "Proof of 16 ECTS",
+    "financial_proof": "Bank statements, 3 months",
+    "enrollment": "Enrolment confirmation",
+    "bank": "Bank statements, 3 months",
+    "insurance": "Health insurance",
+    "passport": "Passport",
+    "residence_permit": "Residence permit",
+    "photo": "Passport photo",
+    "meldebestaetigung": "Registration confirmation",
+    "meldezettel": "Registration form",
+    "official_letter": "Letter",
+}
+_PROOF_PHRASES = {
+    "study_success": ("Studienerfolgsnachweis",),
+    "enrolment_confirmation": ("Studienbestätigung", "Confirmation of enrolment"),
+    "financial_proof": ("Kontoauszug",),
+    "health_insurance": ("Krankenversicherung",),
+    "rental_contract": ("Mietvertrag",),
+}
+_TEXT_CACHE = {}
+
+
+def _today():
+    return datetime.now(config.TZ).date()
+
+
+def _parse_day(value):
+    try:
+        from agent import knowledge
+        return knowledge.parse_date(value)
+    except Exception:
+        return None
+
+
+def _spoken_date(value, today=None):
+    parsed = _parse_day(value)
+    if not parsed:
+        return ""
+    text = str(parsed.day) + " " + _MONTHS[parsed.month - 1]
+    if today is not None and parsed.year != today.year:
+        text += " " + str(parsed.year)
+    return text
+
+
+def _days_between(deadline, today):
+    parsed = _parse_day(deadline)
+    if not parsed:
+        return None
+    return (parsed - today).days
+
+
+def _text_of(path):
+    key = str(path)
+    if key in _TEXT_CACHE:
+        return _TEXT_CACHE[key]
+    text = _pdf_text(path) if key.lower().endswith(".pdf") else ""
+    _TEXT_CACHE[key] = text
+    return text
+
+
+def _vault_has(doc_type, vault):
+    phrases = _PROOF_PHRASES.get(doc_type) or ()
+    for doc in vault:
+        if doc.get("replaced") or doc.get("type") == "official_letter":
+            continue
+        if doc.get("type") == doc_type:
+            return True
+        if not phrases:
+            continue
+        text = _text_of(doc.get("file_path") or "")
+        if "Geschäftszahl" in text or "Geschaeftszahl" in text:
+            continue
+        if any(phrase in text for phrase in phrases):
+            return True
+    return False
+
+
+def _correct_study_success(path, text):
+    """The reader treats this PDF as a residence permit because it mentions that permit.
+
+    The file itself is the ECTS record, so the website files it under that name.
+    """
+    if "Studienerfolgsnachweis" not in (text or ""):
+        return False
+    from agent import storage
+    path_text = str(path)
+    for doc in storage.list_documents():
+        same_file = doc.get("file_path") == path_text
+        if doc.get("type") == "residence_permit" and same_file:
+            storage.update_document(doc["id"], replaced=True)
+        elif doc.get("type") == "residence_permit" and doc.get("replaced") and not same_file:
+            storage.update_document(doc["id"], replaced=False)
+    already = any(
+        doc.get("type") == "study_success"
+        and not doc.get("replaced")
+        and doc.get("file_path") == path_text
+        for doc in storage.list_documents()
+    )
+    if not already:
+        storage.add_document(
+            "study_success",
+            "Proof of 16 ECTS",
+            path_text,
+            summary="Studienerfolgsnachweis",
+        )
+    return True
+
+
+def _refresh_rules():
+    try:
+        from agent import knowledge
+        from agent import storage
+        with storage.edit_plan() as plan:
+            knowledge.apply_auto_rules(plan)
+    except Exception:
+        log.error("plan rules could not be applied")
+
+
+def _active_vault():
+    try:
+        from agent import storage
+        return [doc for doc in storage.list_documents() if not doc.get("replaced")]
+    except Exception:
+        return []
+
+
+def _spoken_letter():
+    try:
+        from agent import storage
+        letters = storage.list_letters()
+    except Exception:
+        return "The file is saved. Nothing was sent."
+    if not letters:
+        return "The file is saved. Nothing was sent."
+    letter = letters[-1]
+    required = list(letter.get("required_documents") or [])
+    vault = _active_vault()
+    have = [doc_type for doc_type in required if _vault_has(doc_type, vault)]
+    missing = [doc_type for doc_type in required if doc_type not in have]
+    due = _spoken_date(letter.get("deadline"), _today())
+    sender = letter.get("sender") or "The office"
+    total = len(required)
+    first = "No, it's not a rejection. " + sender + " needs " + str(total) + " documents to renew your permit"
+    first += ", by " + due + "." if due else "."
+    second = "If you miss that date, they can reject the application."
+    if missing:
+        third = (
+            "You already have " + str(len(have))
+            + ". Send me the other " + str(len(missing))
+            + " and I'll finish the reply."
+        )
+    else:
+        third = "All of them are in. Review the German draft when you want. Nothing is sent yet."
+    return " ".join((first, second, third))
+
+
+def _spoken_upload(result):
+    kind = result.get("type") or ""
+    if kind == "official_letter":
+        return _spoken_letter(), ["Read the letter and checked your documents"]
+    label = _LABELS.get(kind) or "Document"
+    return label + " is now in the case. Nothing was sent.", ["Checked this against the letter"]
+
+
+def _draft(letter, profile):
+    ref = letter.get("reference_number") or ""
+    text = "Sehr geehrte Damen und Herren, im Anhang übermittle ich Ihnen die angeforderten Unterlagen"
+    if ref:
+        text += " zur Geschäftszahl " + str(ref)
+    text += "."
+    name = " ".join(
+        part for part in (profile.get("first_name"), profile.get("last_name")) if part
+    )
+    if name:
+        text += "\n\nMit freundlichen Grüßen\n" + name
+    return text
+
+
+def _present_letter(letter, vault, today, steps, profile):
+    required = list(letter.get("required_documents") or [])
+    ordered = [doc_type for doc_type in _LETTER_ORDER if doc_type in required]
+    ordered += [doc_type for doc_type in required if doc_type not in ordered]
+    rows = []
+    for doc_type in ordered:
+        rows.append({
+            "label": _LABELS.get(doc_type, "Document"),
+            "have": _vault_has(doc_type, vault),
+        })
+    step_id = None
+    for step in steps:
+        if step.get("letter_id") and step.get("letter_id") == letter.get("id"):
+            step_id = step.get("id")
+            break
+    if step_id is None:
+        for step in steps:
+            if step.get("id") == "residence_permit_renewal":
+                step_id = step.get("id")
+                break
+    have_count = sum(1 for row in rows if row["have"])
+    title = "Residence permit renewal" if step_id == "residence_permit_renewal" else (
+        (letter.get("sender") or "Office") + " letter"
+    )
+    return {
+        "id": letter.get("id"),
+        "sender": letter.get("sender") or "Office",
+        "title": title,
+        "step_id": step_id,
+        "due": _spoken_date(letter.get("deadline"), today),
+        "days_left": _days_between(letter.get("deadline"), today),
+        "reference_number": letter.get("reference_number") or "",
+        "rows": rows,
+        "have_count": have_count,
+        "total": len(rows),
+        "draft": _draft(letter, profile),
+    }
+
+
+def _decorate(payload):
+    try:
+        today = _today()
+        payload = dict(payload)
+        payload["today"] = today.isoformat()
+        vault = _active_vault()
+        profile = payload.get("profile") or {}
+        steps = payload.get("steps") or []
+        payload["letters"] = [
+            _present_letter(letter, vault, today, steps, profile)
+            for letter in (payload.get("letters") or [])
+        ]
+    except Exception:
+        log.error("could not prepare the case")
+    return payload
+
+
 def _remember_upload(name, reply, actions):
     try:
         from agent import storage
@@ -303,16 +554,18 @@ def _ingest(dest, name, suffix, demo):
     if not isinstance(result, dict):
         return _sample_file(dest, name, suffix)
     result = dict(result)
+    text = _text_of(dest) if suffix == ".pdf" else ""
+    if result.get("type") != "official_letter" and _correct_study_success(dest, text):
+        result["type"] = "study_success"
+    _refresh_rules()
+    reply, actions = _spoken_upload(result)
+    result["reply"] = reply
+    result["actions"] = actions
     if result.get("type") == "official_letter":
         result["letter"] = True
-        result["actions"] = ["Read the uploaded letter"]
-    else:
-        result["actions"] = ["Saved the uploaded file"]
-    if not result.get("reply"):
-        summary = result.get("summary") or "Saved the file."
-        result["reply"] = summary if isinstance(summary, str) else "Saved the file."
-    if "Nothing was sent" not in result["reply"]:
-        result["reply"] = result["reply"].rstrip() + "\nNothing was sent."
+        sender = str(result.get("sender") or "")
+        if "MA 35" in sender or "Magistratsabteilung 35" in text:
+            result["display_name"] = "Letter from MA 35.pdf"
     return result
 
 

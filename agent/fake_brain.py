@@ -1,8 +1,33 @@
 """Offline replies when XAI_API_KEY is missing. Nothing here sends or books."""
 
+from agent import knowledge
 from agent import storage
 
-NOT_BOOKED_YET = "👉 Not booked yet – press ✅ Book it"
+_MONTHS = (
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December",
+)
+_LABELS = {
+    "health_insurance": "health insurance",
+    "rental_contract": "the rental contract",
+    "enrolment_confirmation": "the enrolment confirmation",
+    "study_success": "proof of 16 ECTS",
+    "financial_proof": "bank statements from the last 3 months",
+    "passport": "your passport",
+    "residence_permit": "the residence permit",
+    "photo": "a passport photo",
+    "meldezettel": "the registration confirmation",
+    "meldezettel_form": "the registration form",
+}
+_SHORT = {
+    "residence_permit_renewal": "the residence permit",
+    "bank_account": "a bank account",
+    "tuition_fee": "the tuition fee",
+    "meldezettel": "address registration",
+    "health_insurance": "health insurance",
+    "eu_registration": "EU registration",
+    "id_austria": "ID Austria",
+}
 
 
 def run_agent(user_message=None, event=None, channel="web", max_steps=8):
@@ -30,106 +55,123 @@ def run_agent(user_message=None, event=None, channel="web", max_steps=8):
 
 def _reply_for(text):
     lowered = text.lower()
-    profile = storage.get_profile() or {}
     steps = storage.get_plan().get("steps") or []
     letters = storage.list_letters()
-    actions = ["Read the saved plan and letters"]
+    letter = letters[-1] if letters else None
 
     if not text:
-        return "Say what you need, or upload a letter.", actions
+        return "Upload a letter, or ask what is still open.", ["Waiting for a question"]
 
     if any(word in lowered for word in ("book", "appointment", "termin", "id austria")):
-        actions.append("Stopped before booking")
         return (
-            "I can line up an ID Austria visit at a Vienna police station, "
-            "but I will not take a slot from here. "
-            + NOT_BOOKED_YET
-        ), actions
+            "I won't take a police-station slot from here. Nothing is booked.",
+            ["Stopped before booking"],
+        )
 
-    if any(word in lowered for word in ("send", "email", "e-mail", "mail")):
-        actions.append("Did not send an email")
-        letter = letters[-1] if letters else None
-        emails = (letter or {}).get("reply_emails") or []
-        if emails:
-            listed = ", ".join(emails)
-            return (
-                "A reply could go to " + listed + " because that address is in the letter. "
-                "Nothing was sent. It waits for your button."
-            ), actions
+    if any(word in lowered for word in ("send", "e-mail", "email")) or "reply in german" in lowered or "write a reply" in lowered:
+        return _send_reply(letter), ["Did not send an email"]
+
+    if "missing" in lowered:
+        return _missing_reply(letter), ["Checked the documents against the letter"]
+
+    if letter and any(word in lowered for word in ("letter", "ma 35", "ma35", "bad", "explain", "deadline")):
+        return _letter_reply(letter), ["Read the letter and checked your documents"]
+
+    if steps and any(word in lowered for word in ("plan", "step", "left", "open", "permit", "bank", "tuition", "insurance")):
+        return _plan_reply(steps, letter), ["Read the saved plan"]
+
+    if not steps and not letter:
         return (
-            "Nothing was sent. No email address is printed in the letter I have, "
-            "so the To line stays empty."
-        ), actions
+            "The plan is empty. Press Reset demo to load Olena's sample papers, or drop a letter here. Nothing is sent.",
+            ["No demo person is loaded yet"],
+        )
 
-    if letters and any(word in lowered for word in ("letter", "ma 35", "ma35", "deadline", "frist")):
-        actions.append("Opened the latest letter")
-        return _letter_reply(letters[-1]), actions
-
-    if steps and any(word in lowered for word in ("plan", "step", "left", "todo", "to do", "permit", "meldezettel", "insurance", "bank", "tuition")):
-        actions.append("Listed the open steps")
-        return _plan_reply(profile, steps), actions
-
-    if not steps and not letters:
-        actions.append("No demo person is loaded yet")
-        return (
-            "This is demo data, and the plan is still empty. "
-            "Press Reset demo to load Olena Kovalenko's sample papers, "
-            "or upload a photo or PDF. Nothing is sent or booked."
-        ), actions
-
-    who = _who(profile)
-    return (
-        who + " I am using demo data, so I only repeat what is already saved. "
-        "Upload a letter when you have one. Nothing is sent or booked."
-    ), actions
+    if letter:
+        return _letter_reply(letter), ["Read the letter and checked your documents"]
+    return _plan_reply(steps, letter), ["Read the saved plan"]
 
 
-def _who(profile):
-    name = " ".join(
-        part for part in (profile.get("first_name"), profile.get("last_name")) if part
-    )
-    if name:
-        return "This file is for " + name + "."
-    return "No person is loaded yet."
+def _spoken(value):
+    from datetime import datetime
+    from agent import config
+    parsed = knowledge.parse_date(value)
+    if not parsed:
+        return ""
+    today = datetime.now(config.TZ).date()
+    text = str(parsed.day) + " " + _MONTHS[parsed.month - 1]
+    if parsed.year != today.year:
+        text += " " + str(parsed.year)
+    return text
 
 
-def _plan_reply(profile, steps):
-    lines = [_who(profile), "Plan:"]
-    for step in steps:
-        title = step.get("title") or step.get("id") or "Step"
-        status = step.get("status") or "open"
-        deadline = step.get("deadline")
-        line = "- " + title + " (" + status + ")"
-        if deadline:
-            line += ", deadline " + str(deadline)
-        missing = step.get("documents_missing") or []
-        if missing and status != "done":
-            line += ". Still missing: " + ", ".join(missing)
-        lines.append(line)
-    lines.append("Nothing was sent and nothing was booked.")
-    return "\n".join(lines)
+def _split(letter):
+    required = list((letter or {}).get("required_documents") or [])
+    vault = [doc for doc in storage.list_documents() if not doc.get("replaced")]
+    have = [doc_type for doc_type in required if any(doc.get("type") == doc_type for doc in vault)]
+    missing = [doc_type for doc_type in required if doc_type not in have]
+    return have, missing
+
+
+def _names(doc_types):
+    labels = [_LABELS.get(doc_type, "a document") for doc_type in doc_types]
+    if not labels:
+        return ""
+    if len(labels) == 1:
+        return labels[0]
+    return ", ".join(labels[:-1]) + " and " + labels[-1]
 
 
 def _letter_reply(letter):
-    lines = []
+    due = _spoken(letter.get("deadline"))
+    have, missing = _split(letter)
     sender = letter.get("sender") or "The office"
-    lines.append(sender + " wrote to this file.")
-    if letter.get("reference_number"):
-        lines.append("Reference: " + str(letter["reference_number"]) + ".")
-    if letter.get("deadline"):
-        lines.append("Deadline written in the letter: " + str(letter["deadline"]) + ".")
-    else:
-        lines.append("No deadline is written in the letter.")
-    wanted = letter.get("what_they_want") or letter.get("summary") or ""
-    if wanted:
-        lines.append(wanted)
-    missing = letter.get("required_documents") or []
+    total = len(have) + len(missing)
+    first = "No, it's not a rejection. " + sender + " needs " + str(total) + " documents to renew your permit"
+    first += ", by " + due + "." if due else "."
+    second = "If you miss that date, they can reject the application."
     if missing:
-        lines.append("Documents named in the letter: " + ", ".join(missing) + ".")
-    emails = letter.get("reply_emails") or []
-    if emails:
-        lines.append("Reply address from the letter: " + ", ".join(emails) + ".")
+        third = "You already have " + str(len(have)) + ". Send me the other " + str(len(missing)) + " and I'll finish the reply."
     else:
-        lines.append("No email address is printed in the letter.")
-    lines.append("Nothing was sent and nothing was booked.")
-    return "\n".join(lines)
+        third = "All of them are in. The German draft is ready to review. Nothing is sent yet."
+    return " ".join((first, second, third))
+
+
+def _missing_reply(letter):
+    if not letter:
+        return "Upload the letter first. Then I can say what is still missing."
+    have, missing = _split(letter)
+    if not missing:
+        return "Nothing from the letter is missing. The German draft is ready to review. Nothing is sent yet."
+    return (
+        "You still need " + _names(missing) + ". "
+        + str(len(have)) + " of " + str(len(have) + len(missing)) + " are already in."
+    )
+
+
+def _send_reply(letter):
+    if not letter:
+        return "There is no draft yet. Upload the letter first. Nothing was sent."
+    emails = letter.get("reply_emails") or []
+    ref = letter.get("reference_number") or ""
+    if emails:
+        return "The letter prints " + ", ".join(emails) + ". Nothing was sent."
+    if ref:
+        return (
+            "The German draft is in the case, with Geschäftszahl " + str(ref) + ". "
+            "Nothing was sent. The letter has no email address printed on it."
+        )
+    return "The German draft is in the case. Nothing was sent. The letter has no email address printed on it."
+
+
+def _plan_reply(steps, letter):
+    open_steps = [step for step in steps if step.get("status") != "done"]
+    names = [_SHORT.get(step.get("id"), step.get("title") or "a step") for step in open_steps]
+    if not names:
+        line = "Nothing on the plan is still open."
+    elif len(names) == 1:
+        line = names[0][:1].upper() + names[0][1:] + " is still open."
+    else:
+        line = "Still open: " + ", ".join(names[:-1]) + " and " + names[-1] + "."
+    if letter and letter.get("deadline"):
+        line += " The letter wants an answer by " + _spoken(letter.get("deadline")) + "."
+    return line + " Nothing is sent or booked."

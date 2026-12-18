@@ -17,45 +17,41 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,640&family=Outfit:wght@380;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg: #12110f;
-      --bg-raise: #1c1a17;
-      --sidebar: #181614;
-      --line: #322e29;
-      --text: #f4f0e8;
-      --muted: #b1aaa0;
-      --faint: #8a8378;
-      --accent: #e24b4b;
-      --accent-soft: rgba(226, 75, 75, 0.16);
-      --on-accent: #fff8f6;
-      --dot: #e24b4b;
-      --chip: #262320;
-      --ok: #9dcc96;
-      --warn: #e3c07a;
-      --composer: #221f1c;
-      --action: #9a948a;
-      --shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
+      --bg: #141414;
+      --sidebar: #171717;
+      --panel: #1c1c1c;
+      --chip: #2a2a2a;
+      --line: #2e2e2e;
+      --text: #f3f3f3;
+      --muted: #a3a3a3;
+      --faint: #8a8a8a;
+      --soon: #ff6d6d;
+      --accent: #ff2d2d;
+      --on-accent: #ffffff;
+      --ok: #3fbf78;
+      --miss: #e0a23a;
+      --draft: #101010;
+      --shadow: none;
     }
     html[data-theme="light"] {
-      --bg: #f3efe6;
-      --bg-raise: #fffdf8;
-      --sidebar: #e7e1d6;
-      --line: #d9d0c2;
-      --text: #1c1915;
-      --muted: #5c564c;
-      --faint: #6f685d;
-      --accent: #c43131;
-      --accent-soft: rgba(196, 49, 49, 0.12);
-      --on-accent: #fff8f6;
-      --dot: #d23a3a;
-      --chip: #fffdf8;
-      --ok: #246b38;
-      --warn: #8a5a10;
-      --composer: #fffdf8;
-      --action: #6b655c;
-      --shadow: 0 16px 36px rgba(70, 48, 20, 0.08);
+      --bg: #f4f4f2;
+      --sidebar: #ebebea;
+      --panel: #ffffff;
+      --chip: #e4e4e2;
+      --line: #d8d8d6;
+      --text: #1a1a1a;
+      --muted: #5c5c5c;
+      --faint: #6e6e6e;
+      --soon: #e23b3b;
+      --accent: #e10600;
+      --on-accent: #ffffff;
+      --ok: #1f8a4c;
+      --miss: #a56b00;
+      --draft: #f6f6f4;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
     }
     html[data-theme="dark"] { color-scheme: dark; }
     html[data-theme="light"] { color-scheme: light; }
@@ -63,242 +59,223 @@
     [hidden] { display: none !important; }
     body {
       margin: 0;
-      min-height: 100vh;
+      height: 100vh;
       background: var(--bg);
       color: var(--text);
-      font-family: Outfit, "Segoe UI", sans-serif;
+      font-family: Inter, "Segoe UI", sans-serif;
     }
     button, input, textarea { font: inherit; color: inherit; }
     button { cursor: pointer; }
     :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    .shell { display: flex; height: 100vh; min-height: 100vh; overflow: hidden; }
+    .shell { display: flex; height: 100vh; overflow: hidden; }
     .sidebar {
-      width: 240px;
+      width: 248px;
       flex: none;
       display: flex;
       flex-direction: column;
-      gap: 18px;
-      padding: 22px 18px 16px;
+      gap: 16px;
+      padding: 22px 16px 14px;
       background: var(--sidebar);
-      border-right: 1px solid var(--line);
     }
-    .brand { display: flex; align-items: center; gap: 10px; }
-    .mark {
-      width: 14px;
-      height: 14px;
-      border-radius: 4px;
-      background: var(--accent);
-      box-shadow: 0 0 0 4px var(--accent-soft);
-    }
-    .brand h1 {
-      margin: 0;
-      font-family: Fraunces, Georgia, serif;
-      font-size: 22px;
-      font-weight: 560;
-      letter-spacing: -0.03em;
-    }
+    .brand { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.03em; }
     .pill {
       display: inline-flex;
-      align-items: center;
-      width: fit-content;
-      padding: 3px 8px;
+      margin: 8px 0 0;
+      padding: 2px 8px;
       border-radius: 999px;
-      background: var(--accent-soft);
-      color: var(--accent);
+      background: rgba(255, 109, 109, 0.16);
+      color: var(--soon);
       font-size: 12px;
       font-weight: 600;
     }
-    .nav-label {
-      margin: 8px 0 0;
-      color: var(--muted);
-      font-size: 13px;
-      font-weight: 600;
+    .new-letter, .theme, .reset, .chip, .attach, .send, .review, .case-line {
+      border-radius: 12px;
     }
-    .theme, .reset, .ghost, .send, .chip {
-      border-radius: 999px;
-    }
-    .theme, .ghost, .chip {
+    .new-letter, .theme, .chip, .attach {
       border: 1px solid var(--line);
-      background: var(--chip);
+      background: transparent;
     }
-    .theme {
-      padding: 8px 12px;
+    .new-letter { padding: 9px 12px; text-align: left; }
+    .group-label {
+      margin: 8px 0 6px;
+      color: var(--faint);
+      font-size: 13px;
+    }
+    .case-line {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      border: 0;
+      background: transparent;
+      padding: 8px 10px;
       text-align: left;
-      color: var(--text);
+      font-size: 14px;
     }
-    .who { margin-top: auto; }
-    .who p { margin: 0; }
-    .who .name { font-weight: 600; }
-    .who .meta, .action-line, .hint { color: var(--action); font-size: 12px; }
-    .reset {
+    .case-line.active { background: var(--chip); }
+    .case-line .meta { color: var(--faint); font-size: 13px; }
+    .case-line .meta.soon { color: var(--soon); }
+    .activity { margin-top: 8px; color: var(--faint); font-size: 13px; }
+    .activity summary { cursor: pointer; }
+    .activity p { margin: 8px 0 0; }
+    .foot { margin-top: auto; }
+    .who { margin: 0; font-size: 14px; }
+    .theme, .reset {
+      display: block;
+      margin-top: 8px;
+      padding: 0;
       border: 0;
       background: transparent;
       color: var(--faint);
       font-size: 12px;
       text-align: left;
-      padding: 4px 0 0;
     }
-    .reset:hover { color: var(--text); }
-    .main {
-      flex: 1;
-      min-width: 0;
+    .stage { flex: 1; min-width: 0; display: flex; justify-content: center; }
+    .column {
+      width: min(680px, 100%);
+      height: 100%;
       display: flex;
       flex-direction: column;
-      position: relative;
-      background: var(--bg);
-    }
-    .start, .chat {
-      flex: 1;
       min-height: 0;
-      display: flex;
-      flex-direction: column;
+      padding: 24px 28px 20px;
     }
-    .start {
-      position: relative;
-      justify-content: flex-end;
-      padding: 48px 8vw 36px;
-      overflow: hidden;
-    }
-    .start-copy { position: relative; z-index: 1; max-width: 640px; }
-    .kicker {
-      margin: 0 0 10px;
-      color: var(--accent);
-      font-size: 12px;
-      font-weight: 600;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-    }
-    .start h2 {
+    .start, .chat { flex: 1; min-height: 0; }
+    .start { display: flex; flex-direction: column; justify-content: center; }
+    .chat { display: flex; flex-direction: column; }
+    h2 {
       margin: 0;
-      max-width: 12ch;
-      font-family: Fraunces, Georgia, serif;
-      font-size: clamp(40px, 6vw, 68px);
-      font-weight: 560;
-      line-height: 0.96;
+      font-size: 34px;
+      font-weight: 600;
       letter-spacing: -0.04em;
+      text-align: center;
     }
-    .lede { max-width: 42ch; color: var(--muted); font-size: 17px; line-height: 1.45; }
-    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 22px; }
-    .chip { padding: 8px 12px; color: var(--text); }
-    .chip:hover { border-color: var(--accent); }
-    #wave {
-      position: absolute;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      width: 100%;
-      height: 230px;
-      z-index: 0;
-      pointer-events: none;
-    }
-    .chat { padding: 22px 6vw 18px; }
-    .log { flex: 1; overflow-y: auto; min-height: 0; }
-    .msg { max-width: 680px; margin: 0 0 18px; }
-    .msg .who-line { margin: 0 0 4px; color: var(--faint); font-size: 12px; }
-    .msg .body { margin: 0; white-space: pre-wrap; line-height: 1.5; }
-    .msg.user .body {
-      display: inline-block;
-      padding: 10px 12px;
-      border-radius: 14px;
+    .lede { margin: 10px auto 22px; max-width: 42ch; text-align: center; color: var(--muted); }
+    .log { flex: 1; overflow-y: auto; min-height: 0; padding-top: 12px; }
+    .msg { display: flex; margin: 0 0 18px; }
+    .msg.user { justify-content: flex-end; }
+    .msg.assistant { justify-content: flex-start; }
+    .bubble {
+      max-width: min(440px, 88%);
+      padding: 12px 14px;
+      border-radius: 16px;
       background: var(--chip);
+      line-height: 1.45;
     }
-    .action-line { margin: 5px 0 0; }
-    .typing { display: flex; gap: 5px; height: 18px; align-items: center; margin: 4px 0 12px; }
+    .assistant .stack { max-width: 520px; }
+    .action-line { margin: 0 0 6px; color: var(--faint); font-size: 13px; }
+    .body { margin: 0; white-space: pre-wrap; line-height: 1.5; }
+    .file-card {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--panel);
+      font-size: 14px;
+    }
+    .file-card span { display: block; }
+    .typing { display: flex; gap: 5px; height: 22px; align-items: center; }
     .typing i {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: var(--muted);
-      display: block;
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--muted); display: block;
       animation: blink 1.15s infinite;
     }
     .typing i:nth-child(2) { animation-delay: 0.15s; }
     .typing i:nth-child(3) { animation-delay: 0.3s; }
     @keyframes blink {
-      0%, 80%, 100% { opacity: 0.25; transform: translateY(0); }
-      40% { opacity: 1; transform: translateY(-2px); }
+      0%, 80%, 100% { opacity: 0.25; }
+      40% { opacity: 1; }
     }
-    .composer-wrap { position: relative; z-index: 1; max-width: 680px; }
-    .start .composer-wrap { margin-top: 8px; }
     .composer {
       display: flex;
-      gap: 8px;
       align-items: flex-end;
-      padding: 8px;
+      gap: 8px;
+      margin-top: 12px;
+      padding: 12px;
       border: 1px solid var(--line);
       border-radius: 18px;
-      background: var(--composer);
+      background: var(--panel);
       box-shadow: var(--shadow);
     }
     textarea {
       flex: 1;
-      min-height: 44px;
-      max-height: 140px;
+      min-height: 48px;
+      max-height: 120px;
       resize: none;
       border: 0;
-      padding: 10px 8px;
+      padding: 8px 4px;
       background: transparent;
       outline: none;
     }
-    .ghost, .send { padding: 9px 14px; }
-    .send { border: 0; background: var(--accent); color: var(--on-accent); font-weight: 600; }
-    .send:disabled, .ghost:disabled, .chip:disabled { opacity: 0.55; cursor: default; }
-    .error { min-height: 1.2em; margin: 8px 2px 0; color: var(--accent); font-size: 13px; }
-    .case-wrap {
-      width: 0;
-      flex: none;
-      overflow: hidden;
-      background: var(--bg-raise);
-      border-left: 0 solid var(--line);
-      transition: width 0.35s ease, border-color 0.35s ease;
+    .attach { padding: 8px 12px; border-radius: 999px; color: var(--muted); font-size: 14px; }
+    .send {
+      width: 38px; height: 38px; border: 0; border-radius: 999px;
+      background: var(--accent); color: var(--on-accent); font-weight: 600;
     }
-    .case-wrap.open { width: min(390px, 100%); border-left-width: 1px; }
-    .case-sheet {
-      width: min(390px, 92vw);
-      height: 100%;
-      overflow-y: auto;
-      padding: 22px 18px 28px;
-      transform: translateX(28px);
-      opacity: 0;
-      transition: transform 0.35s ease, opacity 0.35s ease;
-    }
-    .case-wrap.open .case-sheet { transform: none; opacity: 1; }
-    .case-sheet h2 {
-      margin: 0 0 4px;
-      font-family: Fraunces, Georgia, serif;
-      font-size: 28px;
-      font-weight: 560;
-    }
-    .case-sheet h3 { margin: 18px 0 8px; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--faint); }
-    .card {
-      margin: 0 0 10px;
-      padding: 12px;
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      background: var(--chip);
-    }
-    .card p { margin: 0 0 6px; }
-    .card .title { font-weight: 600; }
-    .row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-    .letter-text {
-      max-height: 180px;
+    .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
+    .chip { padding: 8px 12px; border-radius: 999px; background: var(--panel); }
+    .error { min-height: 1.2em; margin: 8px 0 0; color: var(--soon); font-size: 13px; text-align: center; }
+    .case-wrap { width: 0; flex: none; overflow: hidden; transition: width 0.3s ease; }
+    .case-wrap.open { width: 348px; }
+    .case-card {
+      height: calc(100% - 32px);
+      margin: 16px 16px 16px 0;
+      padding: 22px 18px 18px;
       overflow: auto;
-      white-space: pre-wrap;
-      font-family: Outfit, "Segoe UI", sans-serif;
+      border-radius: 22px;
+      background: var(--panel);
+    }
+    .days {
+      margin: 0;
+      color: var(--soon);
+      font-size: 34px;
+      font-weight: 600;
+      letter-spacing: -0.04em;
+    }
+    .case-card h2 { margin: 8px 0 0; font-size: 18px; text-align: left; }
+    .sub { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+    .doc-head, .doc {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: baseline;
+    }
+    .doc-head { margin: 22px 0 4px; font-size: 14px; }
+    .doc-head span:last-child, .note { color: var(--faint); }
+    .doc { padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; }
+    .have { color: var(--ok); }
+    .miss { color: var(--miss); font-weight: 600; }
+    .case-card h3 { margin: 22px 0 8px; font-size: 16px; font-weight: 600; }
+    .draft {
+      margin: 0;
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--draft);
+      color: var(--muted);
       font-size: 13px;
       line-height: 1.45;
-      color: var(--muted);
+      white-space: pre-wrap;
+      max-height: 5.8em;
+      overflow: hidden;
     }
-    a { color: var(--accent); }
-    @media (max-width: 860px) {
-      .sidebar { width: 76px; padding-inline: 10px; }
-      .brand h1, .pill, .nav-label, .who, .theme span, .reset { display: none; }
-      .theme { width: 44px; height: 44px; padding: 0; }
-      .case-wrap.open { position: absolute; right: 0; top: 0; bottom: 0; z-index: 4; width: min(100%, 390px); }
+    .review {
+      width: 100%;
+      margin-top: 10px;
+      padding: 12px;
+      border: 0;
+      background: var(--chip);
+      color: var(--text);
+      font-weight: 600;
+    }
+    .review:disabled { color: var(--faint); cursor: default; }
+    .note { margin: 8px 0 0; font-size: 12px; text-align: center; }
+    button:disabled { opacity: 0.7; }
+    @media (max-width: 980px) {
+      .case-wrap.open { position: absolute; right: 0; top: 0; bottom: 0; z-index: 3; width: min(100%, 360px); background: var(--bg); }
     }
     @media (prefers-reduced-motion: reduce) {
-      .typing i { animation: none; opacity: 0.85; }
-      .case-wrap, .case-sheet { transition: none; }
+      .typing i, .case-wrap { animation: none; transition: none; }
     }
   </style>
 </head>
@@ -306,142 +283,136 @@
   <div class="shell">
     <aside class="sidebar">
       <div>
-        <div class="brand">
-          <span class="mark" aria-hidden="true"></span>
-          <h1>AmtsBuddy</h1>
-        </div>
+        <h1 class="brand">AmtsBuddy</h1>
         <p id="demo-pill" class="pill" hidden>Demo data</p>
-        <p class="nav-label">Chat</p>
+        <button id="new-letter" class="new-letter" type="button">+ New letter</button>
+        <p class="group-label">Your cases</p>
+        <div id="cases"></div>
+        <details class="activity">
+          <summary>Activity</summary>
+          <div id="activity"></div>
+        </details>
       </div>
-      <button id="theme" class="theme" type="button"><span>Light theme</span></button>
-      <div class="who">
-        <p id="who-name" class="name">No person loaded</p>
-        <p id="who-meta" class="meta"></p>
+      <div class="foot">
+        <p id="who-name" class="who">No person loaded</p>
+        <button id="theme" class="theme" type="button">Light theme</button>
         <button id="reset" class="reset" type="button">Reset demo</button>
       </div>
     </aside>
 
-    <main class="main">
-      <section id="start" class="start">
-        <canvas id="wave" aria-hidden="true"></canvas>
-        <div class="start-copy">
-          <p class="kicker">Vienna paperwork</p>
-          <h2>What should we take care of?</h2>
-          <p class="lede">Talk to AmtsBuddy about a letter, a deadline, or an appointment. The case opens only after a letter is uploaded. Nothing is sent or booked from this page.</p>
-          <div class="chips">
-            <button class="chip" type="button" data-prompt="What is left on my residence permit?">Residence permit</button>
-            <button class="chip" type="button" data-prompt="Read my plan.">My plan</button>
-            <button class="chip" type="button" data-prompt="I need an ID Austria appointment.">ID Austria</button>
-          </div>
-          <form id="start-form" class="composer-wrap">
+    <main class="stage">
+      <div class="column">
+        <section id="start" class="start">
+          <h2>Got a letter you don’t understand?</h2>
+          <p class="lede">Drop it here. I’ll tell you what it says, what to send and by when.</p>
+          <form id="start-form">
             <div class="composer">
-              <button class="ghost upload-btn" type="button">Upload</button>
-              <textarea rows="1" placeholder="Ask about a letter or a deadline" aria-label="Message"></textarea>
-              <button class="send" type="submit">Send</button>
+              <button class="attach upload-btn" type="button">Add photo or PDF</button>
+              <textarea rows="1" placeholder="Ask in any language" aria-label="Message"></textarea>
+              <button class="send" type="submit" aria-label="Send">↑</button>
             </div>
             <p class="error" data-error></p>
           </form>
-        </div>
-      </section>
-
-      <section id="chat" class="chat" hidden>
-        <div id="log" class="log" aria-live="polite"></div>
-        <div id="typing" class="typing" hidden>
-          <i></i><i></i><i></i>
-        </div>
-        <form id="chat-form" class="composer-wrap">
-          <div class="composer">
-            <button class="ghost upload-btn" type="button">Upload</button>
-            <textarea rows="1" placeholder="Write a reply" aria-label="Message"></textarea>
-            <button class="send" type="submit">Send</button>
+          <div class="chips">
+            <button class="chip" type="button" data-prompt="Explain a letter">Explain a letter</button>
+            <button class="chip" type="button" data-prompt="What am I missing?">What am I missing?</button>
+            <button class="chip" type="button" data-prompt="Write a reply in German">Write a reply in German</button>
           </div>
-          <p class="error" data-error></p>
-        </form>
-      </section>
+        </section>
+
+        <section id="chat" class="chat" hidden>
+          <div id="log" class="log" aria-live="polite"></div>
+          <div id="typing" class="typing" hidden><i></i><i></i><i></i></div>
+          <form id="chat-form">
+            <div class="composer">
+              <button class="attach upload-btn" type="button">Add photo or PDF</button>
+              <textarea rows="1" placeholder="Reply to AmtsBuddy" aria-label="Message"></textarea>
+              <button class="send" type="submit" aria-label="Send">↑</button>
+            </div>
+            <p class="error" data-error></p>
+          </form>
+        </section>
+      </div>
     </main>
 
     <aside id="case" class="case-wrap" aria-label="Case" aria-hidden="true">
-      <div id="case-sheet" class="case-sheet"></div>
+      <div id="case-card" class="case-card"></div>
     </aside>
   </div>
   <input id="file" type="file" accept="image/jpeg,image/png,application/pdf,.pdf,.jpg,.jpeg,.png" hidden>
 
   <script>
-    const DOC_LABELS = {
-      passport: "Passport",
-      residence_permit: "Residence permit",
-      meldezettel: "Registration confirmation",
-      meldezettel_form: "Registration form",
-      enrolment_confirmation: "Enrolment confirmation",
-      study_success: "Proof of study progress",
+    const CASE_NAMES = {
+      residence_permit_renewal: "Residence permit",
+      bank_account: "Bank account",
+      tuition_fee: "Tuition fee",
+      meldezettel: "Address registration",
       health_insurance: "Health insurance",
-      financial_proof: "Proof of sufficient funds",
-      rental_contract: "Rental contract",
-      photo: "Passport photo",
-      other: "Other document"
+      eu_registration: "EU registration",
+      id_austria: "ID Austria"
     };
-    const state = {
-      demo: false,
-      profile: {},
-      steps: [],
-      letters: [],
-      messages: [],
-      activity: [],
-      busy: false
+    const WORDS = {
+      study_success: "proof of 16 ECTS",
+      enrolment_confirmation: "enrolment confirmation",
+      financial_proof: "bank statements",
+      health_insurance: "health insurance",
+      rental_contract: "rental contract",
+      meldezettel_form: "registration form",
+      meldezettel: "registration confirmation",
+      residence_permit: "residence permit"
     };
-    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    const state = { demo: false, profile: {}, steps: [], letters: [], messages: [], activity: [], today: "", busy: false };
     const fileInput = document.getElementById("file");
-    let waveFrame = 0;
 
     function themeName() {
       return document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
     }
-
     function applyTheme(theme) {
       const next = theme === "light" ? "light" : "dark";
       document.documentElement.setAttribute("data-theme", next);
-      try { localStorage.setItem("amtsbuddy-theme", next); } catch (err) { /* keep the choice for this visit */ }
-      const label = document.querySelector("#theme span");
-      label.textContent = next === "dark" ? "Light theme" : "Dark theme";
-      drawWave(0);
+      try { localStorage.setItem("amtsbuddy-theme", next); } catch (err) {}
+      document.getElementById("theme").textContent = next === "dark" ? "Light theme" : "Dark theme";
     }
-
     function textOf(value) {
       if (value == null) return "";
       if (typeof value === "string") return value;
       try { return JSON.stringify(value); } catch (err) { return ""; }
     }
-
-    function docLabel(value) {
-      return DOC_LABELS[value] || textOf(value);
+    function pretty(value) {
+      let text = textOf(value);
+      text = text.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, function (_, year, month, day) {
+        const name = MONTHS[Number(month) - 1] || month;
+        const spoken = String(Number(day)) + " " + name;
+        return year === String(new Date().getFullYear()) ? spoken : spoken + " " + year;
+      });
+      Object.keys(WORDS).forEach(function (key) {
+        text = text.replace(new RegExp("\\b" + key + "\\b", "g"), WORDS[key]);
+      });
+      return text;
     }
-
     function setBusy(busy) {
       state.busy = busy;
       document.querySelectorAll("button, textarea").forEach(function (el) {
         if (el.id === "theme") return;
         el.disabled = busy;
       });
+      const review = document.getElementById("review");
+      if (review && review.dataset.locked === "yes") review.disabled = true;
       document.getElementById("typing").hidden = !busy || document.getElementById("chat").hidden;
     }
-
     function setError(message) {
-      document.querySelectorAll("[data-error]").forEach(function (el) {
-        el.textContent = message || "";
-      });
+      document.querySelectorAll("[data-error]").forEach(function (el) { el.textContent = message || ""; });
     }
-
     async function api(url, options) {
       const response = await fetch(url, options);
       let data = {};
       try { data = await response.json(); } catch (err) { data = {}; }
       if (!response.ok) {
-        const detail = typeof data.detail === "string" ? data.detail : textOf(data.error || data.message);
-        throw new Error(detail || "The server could not do that.");
+        throw new Error(typeof data.detail === "string" ? data.detail : textOf(data.error || data.message) || "The server could not do that.");
       }
       return data;
     }
-
     async function loadAll() {
       const plan = await api("/api/plan");
       const activity = await api("/api/activity");
@@ -451,16 +422,35 @@
       state.letters = Array.isArray(plan.letters) ? plan.letters : [];
       state.messages = Array.isArray(plan.messages) ? plan.messages : [];
       state.activity = Array.isArray(activity.items) ? activity.items : [];
+      state.today = plan.today || "";
       render();
     }
-
+    function letterCase() {
+      return state.letters.length ? state.letters[state.letters.length - 1] : null;
+    }
+    function dayCount(step, letter) {
+      if (letter && letter.step_id === step.id && letter.days_left != null) return letter.days_left;
+      if (!state.today || !step.deadline) return null;
+      const start = Date.parse(state.today + "T00:00:00");
+      const end = Date.parse(String(step.deadline).slice(0, 10) + "T00:00:00");
+      if (Number.isNaN(start) || Number.isNaN(end)) return null;
+      return Math.round((end - start) / 86400000);
+    }
+    function badge(step, letter) {
+      if (step.status === "done") return { text: "Done", soon: false };
+      const days = dayCount(step, letter);
+      if (days != null && days <= 14) {
+        if (days < 0) return { text: "Overdue", soon: true };
+        if (days === 0) return { text: "Today", soon: true };
+        if (days === 1) return { text: "1 day", soon: true };
+        return { text: days + " days", soon: true };
+      }
+      return { text: "To do", soon: false };
+    }
     function render() {
-      const pill = document.getElementById("demo-pill");
-      pill.hidden = !state.demo;
+      document.getElementById("demo-pill").hidden = !state.demo;
       const name = [state.profile.first_name, state.profile.last_name].filter(Boolean).join(" ");
       document.getElementById("who-name").textContent = name || "No person loaded";
-      const meta = [state.profile.university, state.profile.address_zip ? state.profile.address_zip + " Wien" : ""].filter(Boolean);
-      document.getElementById("who-meta").textContent = meta.join(" · ");
       const chatting = state.messages.length > 0;
       document.getElementById("start").hidden = chatting;
       document.getElementById("chat").hidden = !chatting;
@@ -468,235 +458,164 @@
       const caseEl = document.getElementById("case");
       caseEl.classList.toggle("open", open);
       caseEl.setAttribute("aria-hidden", open ? "false" : "true");
+      paintCases();
+      paintActivity();
       paintLog();
       paintCase();
-      if (chatting) {
-        stopWave();
-      } else {
-        startWave();
-      }
       const log = document.getElementById("log");
       log.scrollTop = log.scrollHeight;
     }
-
+    function paintCases() {
+      const box = document.getElementById("cases");
+      box.replaceChildren();
+      const letter = letterCase();
+      const rows = state.steps.filter(function (step) {
+        return step.status !== "done" || (letter && letter.step_id === step.id);
+      });
+      rows.forEach(function (step) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "case-line";
+        if (letter && letter.step_id === step.id) button.classList.add("active");
+        const title = document.createElement("span");
+        title.textContent = CASE_NAMES[step.id] || pretty(step.title || "Case");
+        const meta = document.createElement("span");
+        const mark = badge(step, letter);
+        meta.className = "meta" + (mark.soon ? " soon" : "");
+        meta.textContent = mark.text;
+        button.append(title, meta);
+        box.append(button);
+      });
+    }
+    function paintActivity() {
+      const box = document.getElementById("activity");
+      box.replaceChildren();
+      const recent = state.activity.slice(-6).reverse();
+      if (!recent.length) {
+        const none = document.createElement("p");
+        none.textContent = "Nothing recorded yet.";
+        box.append(none);
+        return;
+      }
+      recent.forEach(function (item) {
+        const line = document.createElement("p");
+        const body = typeof item === "string" ? item : textOf(item && (item.text || item.tool));
+        line.textContent = pretty(body);
+        box.append(line);
+      });
+    }
     function paintLog() {
       const log = document.getElementById("log");
       log.replaceChildren();
       state.messages.forEach(function (message) {
-        const article = document.createElement("article");
-        article.className = "msg " + (message.role === "user" ? "user" : "assistant");
-        const who = document.createElement("p");
-        who.className = "who-line";
-        who.textContent = message.role === "user" ? "You" : "AmtsBuddy";
-        const body = document.createElement("p");
-        body.className = "body";
-        body.textContent = textOf(message.content);
-        article.append(who, body);
-        const actions = Array.isArray(message.actions) ? message.actions : [];
-        actions.forEach(function (action) {
-          const line = document.createElement("p");
-          line.className = "action-line";
-          line.textContent = textOf(action);
-          article.append(line);
-        });
-        log.append(article);
+        const row = document.createElement("article");
+        const mine = message.role === "user";
+        row.className = "msg " + (mine ? "user" : "assistant");
+        if (mine && /^Uploaded\s+/i.test(textOf(message.content))) {
+          const card = document.createElement("div");
+          card.className = "file-card";
+          const icon = document.createElement("span");
+          icon.textContent = "▤";
+          const name = document.createElement("span");
+          name.textContent = textOf(message.content).replace(/^Uploaded\s+/i, "");
+          card.append(icon, name);
+          row.append(card);
+        } else if (mine) {
+          const bubble = document.createElement("p");
+          bubble.className = "bubble body";
+          bubble.textContent = pretty(message.content);
+          row.append(bubble);
+        } else {
+          const stack = document.createElement("div");
+          stack.className = "stack";
+          const actions = Array.isArray(message.actions) ? message.actions : [];
+          actions.slice(0, 2).forEach(function (action) {
+            const line = document.createElement("p");
+            line.className = "action-line";
+            line.textContent = pretty(action);
+            stack.append(line);
+          });
+          const body = document.createElement("p");
+          body.className = "body";
+          body.textContent = pretty(message.content);
+          stack.append(body);
+          row.append(stack);
+        }
+        log.append(row);
       });
     }
-
+    function daysHeadline(days) {
+      if (days == null) return "";
+      if (days < 0) return "Overdue";
+      if (days === 0) return "Due today";
+      if (days === 1) return "1 day left";
+      return days + " days left";
+    }
     function paintCase() {
-      const sheet = document.getElementById("case-sheet");
-      sheet.replaceChildren();
-      if (!state.letters.length) return;
-      const letter = state.letters[state.letters.length - 1];
-      const heading = document.createElement("h2");
-      heading.textContent = textOf(letter.sender) || "Letter";
+      const card = document.getElementById("case-card");
+      card.replaceChildren();
+      const letter = letterCase();
+      if (!letter) return;
+      const days = document.createElement("p");
+      days.className = "days";
+      days.textContent = daysHeadline(letter.days_left);
+      const title = document.createElement("h2");
+      title.textContent = textOf(letter.title || "Case");
       const sub = document.createElement("p");
-      sub.className = "hint";
+      sub.className = "sub";
       const bits = [];
-      if (letter.reference_number) bits.push("Reference " + letter.reference_number);
-      if (letter.deadline) bits.push("Deadline " + letter.deadline);
-      if (letter.letter_date || letter.date) bits.push(textOf(letter.letter_date || letter.date));
-      sub.textContent = bits.join(" · ");
-      sheet.append(heading, sub);
-      const honest = document.createElement("p");
-      honest.className = "hint";
-      honest.textContent = "Nothing on this case has been sent or booked.";
-      sheet.append(honest);
+      if (letter.sender) bits.push(textOf(letter.sender));
+      if (letter.due) bits.push("reply by " + letter.due);
+      sub.textContent = bits.join(", ");
+      card.append(days, title, sub);
 
-      const ask = document.createElement("p");
-      ask.textContent = textOf(letter.what_they_want || letter.summary);
-      if (ask.textContent) sheet.append(ask);
-
-      const emails = Array.isArray(letter.reply_emails) ? letter.reply_emails : [];
-      const mail = document.createElement("p");
-      mail.textContent = emails.length
-        ? "Reply address from the letter: " + emails.join(", ")
-        : "No email address is printed in the letter.";
-      sheet.append(mail);
-
-      const required = Array.isArray(letter.required_documents) ? letter.required_documents : [];
-      if (required.length) {
-        const need = document.createElement("p");
-        need.textContent = "Asked for: " + required.map(docLabel).join(", ");
-        sheet.append(need);
-      }
-
-      const raw = textOf(letter.raw_text || letter.text);
-      if (raw) {
-        const details = document.createElement("details");
-        const summary = document.createElement("summary");
-        summary.textContent = "Letter text";
-        const pre = document.createElement("pre");
-        pre.className = "letter-text";
-        pre.textContent = raw;
-        details.append(summary, pre);
-        sheet.append(details);
-      }
-
-      const planTitle = document.createElement("h3");
-      planTitle.textContent = "Plan";
-      sheet.append(planTitle);
-      if (!state.steps.length) {
-        const empty = document.createElement("p");
-        empty.className = "hint";
-        empty.textContent = "No steps yet. Reset demo loads Olena's sample plan.";
-        sheet.append(empty);
-      }
-      state.steps.forEach(function (step) { sheet.append(stepCard(step)); });
-
-      const actTitle = document.createElement("h3");
-      actTitle.textContent = "Activity";
-      sheet.append(actTitle);
-      const recent = state.activity.slice(-8).reverse();
-      if (!recent.length) {
-        const none = document.createElement("p");
-        none.className = "action-line";
-        none.textContent = "Nothing recorded yet.";
-        sheet.append(none);
-      }
-      recent.forEach(function (item) {
-        const line = document.createElement("p");
-        line.className = "action-line";
-        const when = item && item.at ? item.at + "  " : "";
-        const body = typeof item === "string" ? item : textOf(item && (item.text || item.tool));
-        line.textContent = when + body;
-        sheet.append(line);
-      });
-    }
-
-    function stepCard(step) {
-      const card = document.createElement("article");
-      card.className = "card";
-      const title = document.createElement("p");
-      title.className = "title";
-      title.textContent = textOf(step.title || step.id);
-      const status = document.createElement("p");
-      status.className = "hint";
-      const deadline = step.deadline ? " · deadline " + step.deadline : "";
-      status.textContent = textOf(step.status || "open") + deadline;
-      card.append(title, status);
-      if (step.why) {
-        const why = document.createElement("p");
-        why.textContent = textOf(step.why);
-        card.append(why);
-      }
-      const have = Array.isArray(step.documents_have) ? step.documents_have : [];
-      const missing = Array.isArray(step.documents_missing) ? step.documents_missing : [];
-      if (have.length || missing.length) {
-        const docs = document.createElement("p");
-        docs.textContent = "Have: " + (have.map(docLabel).join(", ") || "none")
-          + ". Missing: " + (missing.map(docLabel).join(", ") || "none") + ".";
-        card.append(docs);
-      }
-      (Array.isArray(step.warnings) ? step.warnings : []).forEach(function (warning) {
-        const line = document.createElement("p");
-        line.className = "hint";
-        line.textContent = textOf(warning && (warning.warning || warning));
+      const head = document.createElement("div");
+      head.className = "doc-head";
+      const headLabel = document.createElement("span");
+      headLabel.textContent = "Documents";
+      const count = document.createElement("span");
+      count.textContent = (letter.have_count || 0) + " of " + (letter.total || 0);
+      head.append(headLabel, count);
+      card.append(head);
+      (letter.rows || []).forEach(function (row) {
+        const line = document.createElement("div");
+        line.className = "doc";
+        const name = document.createElement("span");
+        name.textContent = textOf(row.label);
+        const mark = document.createElement("span");
+        mark.className = row.have ? "have" : "miss";
+        mark.textContent = row.have ? "✓ Have" : "Missing";
+        line.append(name, mark);
         card.append(line);
       });
-      const office = step.office && typeof step.office === "object" ? step.office : null;
-      if (office && (office.name || office.address)) {
-        const place = document.createElement("p");
-        place.textContent = [office.name, office.address].filter(Boolean).join(" · ");
-        card.append(place);
-        if (typeof office.maps === "string" && office.maps.indexOf("https://") === 0) {
-          const link = document.createElement("a");
-          link.href = office.maps;
-          link.target = "_blank";
-          link.rel = "noreferrer";
-          link.textContent = "Route";
-          card.append(link);
-        }
-      }
-      const bookingReady = prepared(step, "booking");
-      const emailReady = prepared(step, "email");
-      if (bookingReady) {
-        const note = document.createElement("p");
-        note.className = "hint";
-        note.textContent = "Not booked yet. Press Book it only to record your OK.";
-        card.append(note);
-      }
-      if (emailReady) {
-        const note = document.createElement("p");
-        note.className = "hint";
-        note.textContent = "The email is only a draft. Nothing has been sent.";
-        card.append(note);
-      }
-      const row = document.createElement("div");
-      row.className = "row";
-      if (step.status !== "done") {
-        row.append(actionButton("I did it", function () { postStep(step.id, "done"); }));
-      }
-      row.append(actionButton("Redo", function () { postStep(step.id, "redo"); }));
-      if (bookingReady) {
-        row.append(actionButton("Book it", function () { postConfirm(step.id, "book"); }));
-        row.append(actionButton("No", function () { postConfirm(step.id, "no"); }));
-      }
-      if (emailReady) {
-        row.append(actionButton("Send", function () { postConfirm(step.id, "send"); }));
-        row.append(actionButton("Don't send", function () { postConfirm(step.id, "decline"); }));
-      }
-      card.append(row);
-      return card;
-    }
 
-    function prepared(step, kind) {
-      const info = step[kind] && typeof step[kind] === "object" ? step[kind] : {};
-      const status = textOf(step[kind + "_status"] || info.status);
-      if (kind === "booking") return (status === "prepared" || status === "ready") && !info.confirmed;
-      return (status === "prepared" || status === "ready" || status === "draft") && !info.sent;
+      const replyTitle = document.createElement("h3");
+      replyTitle.textContent = "Your reply in German";
+      const draft = document.createElement("p");
+      draft.className = "draft";
+      draft.textContent = textOf(letter.draft);
+      const review = document.createElement("button");
+      review.id = "review";
+      review.type = "button";
+      review.className = "review";
+      review.textContent = "Review and send";
+      const ready = letter.total > 0 && letter.have_count >= letter.total;
+      review.disabled = !ready;
+      review.dataset.locked = ready ? "no" : "yes";
+      review.addEventListener("click", function () { reviewSend(letter.step_id || ""); });
+      const note = document.createElement("p");
+      note.className = "note";
+      note.textContent = "Unlocks when all documents are in. Nothing is sent without you.";
+      card.append(replyTitle, draft, review, note);
     }
-
-    function actionButton(label, onClick) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "ghost";
-      button.textContent = label;
-      button.addEventListener("click", onClick);
-      return button;
-    }
-
-    async function postStep(id, action) {
-      setError("");
-      setBusy(true);
-      try {
-        await api("/api/step/" + encodeURIComponent(id) + "/" + action, { method: "POST" });
-        await loadAll();
-      } catch (err) {
-        setError(err.message);
-      } finally {
-        setBusy(false);
-      }
-    }
-
-    async function postConfirm(id, choice) {
+    async function reviewSend(stepId) {
       setError("");
       setBusy(true);
       try {
         await api("/api/confirm", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ step_id: id, choice: choice })
+          body: JSON.stringify({ step_id: stepId, choice: "send" })
         });
         await loadAll();
       } catch (err) {
@@ -705,7 +624,6 @@
         setBusy(false);
       }
     }
-
     async function sendMessage(text) {
       const message = text.trim();
       if (!message || state.busy) return;
@@ -729,7 +647,6 @@
         setBusy(false);
       }
     }
-
     async function uploadFile(file) {
       if (!file || state.busy) return;
       setError("");
@@ -750,7 +667,6 @@
         fileInput.value = "";
       }
     }
-
     function bindForm(form) {
       form.addEventListener("submit", function (event) {
         event.preventDefault();
@@ -759,63 +675,13 @@
         box.value = "";
         sendMessage(text);
       });
-      const box = form.querySelector("textarea");
-      box.addEventListener("keydown", function (event) {
+      form.querySelector("textarea").addEventListener("keydown", function (event) {
         if (event.key === "Enter" && !event.shiftKey) {
           event.preventDefault();
           form.requestSubmit();
         }
       });
     }
-
-    function drawWave(time) {
-      const canvas = document.getElementById("wave");
-      if (!canvas || document.getElementById("start").hidden) return;
-      const ctx = canvas.getContext("2d");
-      const dpr = window.devicePixelRatio || 1;
-      const width = canvas.clientWidth || canvas.parentElement.clientWidth;
-      const height = canvas.clientHeight || 230;
-      canvas.width = Math.max(1, Math.floor(width * dpr));
-      canvas.height = Math.max(1, Math.floor(height * dpr));
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, width, height);
-      const color = getComputedStyle(document.documentElement).getPropertyValue("--dot").trim() || "#e24b4b";
-      ctx.fillStyle = color;
-      const phase = motion.matches ? 0.8 : (time || 0) / 850;
-      const rows = 8;
-      for (let row = 0; row < rows; row += 1) {
-        const yBase = height - 16 - row * 18;
-        const amp = 5 + row * 1.15;
-        const gap = 13;
-        for (let x = 6; x < width; x += gap) {
-          const swell = Math.sin(x * 0.018 + phase + row * 0.55) + 0.35 * Math.sin(x * 0.007 - phase * 0.6);
-          const y = yBase + swell * amp;
-          ctx.globalAlpha = 0.16 + (1 - row / rows) * 0.5;
-          ctx.beginPath();
-          ctx.arc(x, y, row === 0 ? 2.1 : 1.5, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-      ctx.globalAlpha = 1;
-    }
-
-    function startWave() {
-      stopWave();
-      const tick = function (time) {
-        drawWave(time);
-        if (!motion.matches && !document.getElementById("start").hidden) {
-          waveFrame = requestAnimationFrame(tick);
-        }
-      };
-      if (motion.matches) drawWave(0);
-      else waveFrame = requestAnimationFrame(tick);
-    }
-
-    function stopWave() {
-      if (waveFrame) cancelAnimationFrame(waveFrame);
-      waveFrame = 0;
-    }
-
     document.getElementById("theme").addEventListener("click", function () {
       applyTheme(themeName() === "dark" ? "light" : "dark");
     });
@@ -831,6 +697,7 @@
         setBusy(false);
       }
     });
+    document.getElementById("new-letter").addEventListener("click", function () { fileInput.click(); });
     document.querySelectorAll(".upload-btn").forEach(function (button) {
       button.addEventListener("click", function () { fileInput.click(); });
     });
@@ -842,14 +709,6 @@
     });
     bindForm(document.getElementById("start-form"));
     bindForm(document.getElementById("chat-form"));
-    document.querySelector(".main").addEventListener("dragover", function (event) { event.preventDefault(); });
-    document.querySelector(".main").addEventListener("drop", function (event) {
-      event.preventDefault();
-      const file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
-      uploadFile(file);
-    });
-    window.addEventListener("resize", function () { drawWave(0); });
-    motion.addEventListener("change", startWave);
     applyTheme(themeName());
     loadAll().catch(function (err) { setError(err.message || "AmtsBuddy is not answering."); });
   </script>
