@@ -21,6 +21,7 @@ You talk to it in the website chat. It acts on its own when something arrives.
 
 | | What happens | How |
 |---|---|---|
+| 🚨 **Is it even real?** | Before acting on a letter it checks for signs of a fake: requests for card numbers or TAN codes, Paysafecard or crypto, a foreign IBAN, links that are not on `.gv.at`, look-alike names like "FinanzOnIine". A fake is stopped before anything is saved or drafted. | **Scam check** – all real demo letters pass, the demo fake is stopped. |
 | 📨 **A letter arrives** | It explains who wrote, what they want, the real deadline, and what happens if you ignore it. | **Letter Decoder** – rule-based, no AI guessing. Deadlines follow Austrian procedural law (§ 33 AVG: weekends, public holidays, Good Friday and 24 Dec move the deadline). Knows appeal periods (2 weeks against a fine, 4 against a decision) and that a registered letter counts as delivered on the first pickup day. |
 | 🔍 **Before anything is submitted** | It checks your documents like an experienced advisor and tells you what MA 35 would reject. | **Pre-flight Check** – 12 checks with official 2026 values: funds (722.58 € × 12 under 24), insurance covering the whole new permit, passport validity, name spelled the same everywhere, Meldezettel address = rental contract, 16 ECTS study success, renewal window. 🟢 / 🟡 / 🔴 with the exact fix. |
 | 📚 **Any rule question** | Answers with an official source and the date it was checked. | **Verified knowledge base** – `knowledge/vienna_facts.json`, every fact linked to wien.gv.at, oesterreich.gv.at, oead.at or the university. |
@@ -59,6 +60,7 @@ The knowledge base covers registration, the EU registration certificate, permit 
 
 - **Never sends, pays or books** without the person pressing a button. The agent's text may never say "sent"/"booked" for something only prepared – the code checks.
 - **Never invents facts.** Email addresses, reference numbers and dates come only from the letter, the knowledge base or the person. No address in the letter → the "To" field stays empty.
+- **Fake letters are stopped first.** A letter that looks like a scam never reaches the decoder, the drafts or the model.
 - **Real systems, honest data.** With demo people we fill the real booking form but never take a real slot.
 - **Only the person** marks real-world actions (paying, applying) as done.
 - Full rules: [`AGENTS.md`](AGENTS.md).
@@ -101,6 +103,9 @@ python -m agent.rent_check demo_people/3_Priya_just_arrived/already_in_vault/ren
 # A tax decision with a refund
 python -m agent.letter_decoder demo_people/2_Lukas_EU_student/letter_Finanzamt_Bescheid_Gutschrift.pdf
 
+# Is this letter real? → 🚨 scam
+python -m agent.scam_check demo_people/2_Lukas_EU_student/letter_SCAM_FinanzOnline_Rueckerstattung.pdf
+
 # All tests (no network)
 python -m pytest -q
 ```
@@ -136,6 +141,7 @@ Website chat ──────► agent/brain.py  (tool-calling loop, max 8 ste
                                 ├─ extension_request formal request for more time (authority deadlines only)
                                 ├─ timeline         year of deadlines → .ics calendar
                                 ├─ rent_check       agent fee, fixed-term deduction, Richtwert
+                                ├─ scam_check       fake letters stopped before anything happens
                                 └─ booking          real BMI system, stops before "Book"
                                 │
                          data/  JSON storage (profile, vault, plan, letters) – one lock, atomic writes
@@ -148,17 +154,17 @@ The LLM decides **what to do next**. Facts that cost people money or their permi
 We came with a spec, safety rules and a prompt plan, and built the app in Grok Build during the 6 hours.
 
 - **`AGENTS.md` as the contract.** Grok Build re-reads it before every change: never send, never invent addresses, every feature gets a network-free test.
-- **Parallel agents in git worktrees.** While the core agent was built on `main`, separate Grok Build agents built the Letter Decoder, the Pre-flight Check, the eval suite, the Submission Pack, the extension request, the timeline, the rent check and the other-offices support – each in its own worktree and branch, using **Multitask**. They never touched each other's files; every branch merged into `main` without a conflict.
+- **Parallel agents in git worktrees.** While the core agent was built on `main`, separate Grok Build agents built the Letter Decoder, the Pre-flight Check, the eval suite, the Submission Pack, the extension request, the timeline, the rent check, the scam check and the other-offices support – each in its own worktree and branch, using **Multitask**. They never touched each other's files; every branch merged into `main` without a conflict.
 - **Tests first.** For each later module (Submission Pack, extension request, timeline, rent check, other offices) we wrote a spec and the tests first; Grok Build wrote the implementation until they passed – usually in 3–6 minutes per module.
 - **Who wrote what:** spec, tests and knowledge base written with Claude; implementation in Grok Build.
 - **Steer without interrupting** to correct a running agent (e.g. "don't count an appeal period from the letter date").
-- Usage: ~9.5M tokens on Grok Build in Nikol's sessions alone (9 feature chats, several running in parallel worktrees).
+- Usage: ~9.5M tokens on Grok Build in Nikol's sessions alone (10 feature chats, several running in parallel worktrees).
 
 ## Team
 
 - **Artem** – agent brain, tools, booking, merges
 - **Yaroslav** – website chat and dashboard
-- **Nikol** – Letter Decoder, Pre-flight Check, evals, Submission Pack, extension request, timeline, rent check, other offices, knowledge base, CI, demo
+- **Nikol** – Letter Decoder, Pre-flight Check, evals, Submission Pack, extension request, timeline, rent check, scam check, other offices, knowledge base, CI, demo
 
 All people and documents in `demo_people/` are fictional and marked MUSTER / SAMPLE.
 AmtsBuddy is not legal advice; for disputes it points to ÖH Beratung or the Arbeiterkammer.
