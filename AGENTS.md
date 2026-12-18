@@ -9,7 +9,9 @@ asks for missing documents, prepares emails and appointments, and messages the p
 something needs them. The website also has a dashboard that shows the plan and what the agent did.
 
 ## Tech
-- Python 3.11+, Streamlit for the website, requests for HTTP. No other web framework.
+- Python 3.11+. Website: FastAPI backend (app.py, served with uvicorn) + ONE static page web/index.html
+  (plain HTML + Tailwind from CDN + vanilla JS, no build step, no React). The page talks to JSON endpoints.
+  requests for HTTP.
 - AI: OpenAI-compatible chat completions at <XAI_BASE_URL>/chat/completions with NATIVE tool calling
   (the "tools" parameter). XAI_BASE_URL defaults to https://api.x.ai/v1. Model: GROK_MODEL. Key: XAI_API_KEY.
   Switching provider is a .env change only.
