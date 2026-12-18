@@ -120,7 +120,7 @@ uvicorn app:app --reload
 | `XAI_API_KEY`, `GROK_MODEL`, `XAI_BASE_URL` | The LLM, via an OpenAI-compatible chat completions API with native tool calling. |
 | `GMAIL_ADDRESS`, `GMAIL_APP_PASSWORD` | A **demo** Gmail account for drafts (IMAP, app password) |
 
-**Runtime model:** Gemini Flash via OpenAI-compatible API (Grok API keys needed a payment method); switch to xAI Grok by changing `.env`.
+**Runtime model:** Grok (xAI API, `grok-4-1-fast-non-reasoning`), switchable via `.env`.
 
 ## How it works
 
