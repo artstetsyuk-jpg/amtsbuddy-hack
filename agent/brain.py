@@ -202,13 +202,28 @@ def _close_reply(reply, turn):
             made = True
         if name == "run_preflight" and isinstance(result, dict) and result.get("status") == "red":
             red = result
-    if saved and DRAFT_IN_GMAIL not in reply:
-        reply = (reply.rstrip() + "\n" + DRAFT_IN_GMAIL).strip()
+    reply = _one_gmail_line(reply, saved)
     if red and not made and not _reply_names_problem(reply, red):
         fixes = _preflight_fixes(red)
         if fixes and fixes not in reply:
             reply = (reply.rstrip() + "\n" + fixes).strip()
     return _hide_check_word(reply)
+
+
+def _one_gmail_line(reply, saved):
+    """Say the draft is in Gmail once, and only when it was saved."""
+    kept = []
+    seen = False
+    for line in (reply or "").splitlines():
+        if "the draft is in gmail" in line.lower():
+            if saved and not seen:
+                kept.append(DRAFT_IN_GMAIL)
+                seen = True
+            continue
+        kept.append(line)
+    if saved and not seen:
+        kept.append(DRAFT_IN_GMAIL)
+    return "\n".join(kept).strip()
 
 
 def _honest_booking(reply, turn):

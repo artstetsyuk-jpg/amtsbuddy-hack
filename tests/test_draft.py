@@ -48,7 +48,9 @@ def test_olena_draft_has_no_recipient_and_only_vault_files():
         return {"ok": True, "folder": gmail.DRAFTS_FOLDER}
 
     original = gmail._append_draft
+    original_drop = gmail._drop_older_drafts
     gmail._append_draft = fake_append
+    gmail._drop_older_drafts = lambda case_number: None
     try:
         storage.save_profile({
             "first_name": "Olena",
@@ -101,6 +103,7 @@ def test_olena_draft_has_no_recipient_and_only_vault_files():
         assert "\nTo:" not in raw
     finally:
         gmail._append_draft = original
+        gmail._drop_older_drafts = original_drop
         _restore(folder, previous)
 
 

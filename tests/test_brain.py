@@ -284,7 +284,7 @@ def test_closing_lines_for_saved_draft_and_red_preflight():
         finally:
             brain.llm_call = original_llm
             brain.tools.run_tool = original_tool
-        assert already["reply"].count(brain.DRAFT_IN_GMAIL) == 1
+        assert brain.DRAFT_IN_GMAIL not in already["reply"]
 
         red = {
             "status": "red",
