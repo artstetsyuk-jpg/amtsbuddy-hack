@@ -214,7 +214,7 @@ def _put_prompt_on_first_user_message(messages):
         return
 
 
-def run_agent(user_message=None, event=None, channel="web", max_steps=8):
+def run_agent(user_message=None, event=None, channel="web", max_steps=8, prior_turn=None, allow_tools=True):
     messages = [
         {"role": "system", "content": prompts.SYSTEM_PROMPT},
         {"role": "system", "content": "Current snapshot:\n" + prompts.build_context()},
@@ -230,11 +230,11 @@ def run_agent(user_message=None, event=None, channel="web", max_steps=8):
     confirmations = []
     reply = ""
     seen = {}
-    turn = []
+    turn = list(prior_turn or [])
 
     for _ in range(max_steps):
         try:
-            message = llm_call(messages, tools.TOOLS)
+            message = llm_call(messages, tools.TOOLS if allow_tools else None)
         except AIBusy as exc:
             reply = str(exc)
             break
@@ -295,7 +295,7 @@ def run_agent(user_message=None, event=None, channel="web", max_steps=8):
             "channel": channel,
         })
     if event:
-        storage.append_message({"role": "user", "content": event, "channel": channel})
+        storage.append_message({"role": "user", "content": event, "channel": channel, "event": True})
     storage.append_message({
         "role": "assistant",
         "content": reply,

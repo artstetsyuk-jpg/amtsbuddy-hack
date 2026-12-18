@@ -108,19 +108,83 @@ def test_image_is_sent_as_an_image():
         brain.llm_call = fake_llm
         try:
             read = intake.read_file(png)
+            stored = intake.receive_file(png)
         finally:
             brain.llm_call = original
-        assert called["tools"] is None
-        assert called["url"].startswith("data:image/png;base64,")
+        assert called == {}
         assert read["kind"] == "image"
-        assert read["text"] == "photo"
-        classified = intake.classify_document("photo")
-        assert classified["type"] == "photo"
+        assert read["text"] == ""
+        assert stored["type"] == "photo"
+        assert intake.image_type("scan.png", "Reisepass Nr. FX000001") == "photo"
     finally:
         _restore(folder, previous)
+
+
+def _expected_type(path):
+    stem = path.stem.lower()
+    if stem.startswith("letter"):
+        return "official_letter"
+    return {
+        "meldezettel_form": "meldezettel",
+        "meldezettel": "meldebestaetigung",
+        "health_insurance": "insurance",
+        "enrolment_confirmation": "enrollment",
+        "study_success": "study_success",
+        "financial_proof": "bank",
+        "rental_contract": "rental_contract",
+        "residence_permit": "residence_permit",
+        "passport": "passport",
+    }[stem]
+
+
+def test_photo_never_replaces_a_passport():
+    folder, previous = _temporary_data()
+    try:
+        from agent import brain
+        storage.add_document("passport", "Passport", "passport.pdf", valid_until="2030-01-01")
+        jpg = Path(folder.name) / "passport_photo.jpg"
+        jpg.write_bytes(bytes.fromhex("ffd8ffe00000ffd9"))
+        calls = {"n": 0}
+
+        def fake_llm(*args, **kwargs):
+            calls["n"] += 1
+            return {"content": "passport"}
+
+        original = brain.llm_call
+        brain.llm_call = fake_llm
+        try:
+            stored = intake.receive_file(jpg)
+        finally:
+            brain.llm_call = original
+        assert calls["n"] == 0
+        assert stored["type"] == "photo"
+        active = [doc for doc in storage.list_documents() if not doc.get("replaced")]
+        assert any(doc.get("type") == "passport" for doc in active)
+        assert any(doc.get("type") == "photo" and doc.get("file_path", "").endswith("passport_photo.jpg") for doc in active)
+        blank = Path(folder.name) / "scan.png"
+        blank.write_bytes(bytes.fromhex(
+            "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4"
+            "890000000a49444154789c63000100000500010d0a2db40000000049454e44ae426082"
+        ))
+        assert intake.receive_file(blank)["type"] == "photo"
+    finally:
+        _restore(folder, previous)
+
+
+def test_every_demo_pdf_matches_its_file_name():
+    root = Path("demo_people")
+    pdfs = sorted(root.rglob("*.pdf"))
+    assert pdfs
+    for path in pdfs:
+        read = intake.read_file(path)
+        assert read["ok"], path
+        found = intake.classify_document(read["text"])["type"]
+        assert found == _expected_type(path), f"{path}: {found}"
 
 
 if __name__ == "__main__":
     test_olena_ma35_letter_links_to_renewal()
     test_image_is_sent_as_an_image()
+    test_photo_never_replaces_a_passport()
+    test_every_demo_pdf_matches_its_file_name()
     print("OK: MA 35 letter linked once, no invented email")

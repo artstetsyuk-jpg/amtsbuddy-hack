@@ -13,6 +13,7 @@ CLASSIFIED_TYPES = (
     "meldezettel",
     "meldebestaetigung",
     "residence_permit",
+    "study_success",
     "insurance",
     "enrollment",
     "bank",
@@ -28,6 +29,7 @@ VAULT_TYPES = {
     "meldezettel": "meldezettel_form",
     "meldebestaetigung": "meldezettel",
     "residence_permit": "residence_permit",
+    "study_success": "study_success",
     "insurance": "health_insurance",
     "enrollment": "enrolment_confirmation",
     "bank": "financial_proof",
@@ -66,8 +68,7 @@ def read_file(path):
     if suffix == ".txt":
         return {"ok": True, "kind": "text", "text": file_path.read_text(encoding="utf-8"), "path": str(file_path)}
     if suffix in (".jpg", ".jpeg", ".png"):
-        text = _image_to_text(file_path)
-        return {"ok": True, "kind": "image", "text": text, "path": str(file_path)}
+        return {"ok": True, "kind": "image", "text": "", "path": str(file_path)}
     return {"ok": False, "error": f"Cannot read {suffix or 'this file'}"}
 
 
@@ -116,11 +117,38 @@ def classify_document(text):
     }
 
 
+_IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png"}
+
+
+def _is_image(path):
+    return Path(path).suffix.lower() in _IMAGE_SUFFIXES
+
+
+def image_type(path, text):
+    """Images are classified from the file name and any text already in hand. Never a passport."""
+    blob = f"{Path(path).name} {text or ''}".lower()
+    if not (text or "").strip() or any(word in blob for word in ("photo", "foto", "passfoto")):
+        return "photo"
+    kind = _classify_type(blob)
+    if kind == "passport":
+        return "photo"
+    return kind
+
+
 def _classify_type(lowered):
     if any(word in lowered for word in ("geschäftszahl", "geschaftszahl", "sehr geehrte", "magistratsabteilung", "aufforderung")):
         return "official_letter"
-    if "meldebestätigung" in lowered or "meldebestaetigung" in lowered:
+    if (
+        "meldebestätigung" in lowered
+        or "meldebestaetigung" in lowered
+        or "bestätigung der meldung" in lowered
+        or "bestaetigung der meldung" in lowered
+    ):
         return "meldebestaetigung"
+    if "meldezettel" in lowered:
+        return "meldezettel"
+    if any(word in lowered for word in ("studienerfolg", "erfolgsnachweis", "sammelzeugnis")) or re.search(r"\bects\b", lowered):
+        return "study_success"
     if "reisepass" in lowered or "passport" in lowered:
         return "passport"
     if "aufenthaltstitel" in lowered or "aufenthaltsbewilligung" in lowered:
@@ -135,8 +163,6 @@ def _classify_type(lowered):
         return "rental_contract"
     if "passfoto" in lowered or lowered.strip() == "photo":
         return "photo"
-    if "meldezettel" in lowered:
-        return "meldezettel"
     return "other"
 
 
@@ -247,6 +273,11 @@ def _letter_id(fields):
 
 
 def _store_vault(path, classified, vault_type, reference_number=None):
+    if _is_image(path):
+        vault_type = VAULT_TYPES.get(classified.get("type"), vault_type)
+        if vault_type == "passport" or classified.get("type") == "passport":
+            vault_type = "photo"
+            classified["type"] = "photo"
     document = storage.add_document(
         vault_type,
         classified.get("summary") or vault_type,
@@ -267,10 +298,13 @@ def _store_vault(path, classified, vault_type, reference_number=None):
     pool = siblings + [document]
     newest = max(pool, key=_freshness)
     for item in pool:
-        if item["id"] != newest["id"]:
-            storage.update_document(item["id"], replaced=True)
-            if item["id"] == document["id"]:
-                document["replaced"] = True
+        if item["id"] == newest["id"]:
+            continue
+        if item.get("type") == "passport" and (_is_image(path) or vault_type == "photo"):
+            continue
+        storage.update_document(item["id"], replaced=True)
+        if item["id"] == document["id"]:
+            document["replaced"] = True
     return document
 
 
@@ -389,6 +423,10 @@ def receive_file(path):
         return read
     text = read.get("text") or ""
     classified = classify_document(text)
+    if _is_image(read["path"]):
+        classified["type"] = image_type(read["path"], text)
+        if classified["type"] == "photo" and not classified.get("summary"):
+            classified["summary"] = "Photo"
     vault_type = VAULT_TYPES.get(classified["type"], "other")
     fields = _letter_fields(text) if classified["type"] == "official_letter" else None
     reference = fields.get("reference_number") if fields else None
