@@ -13,7 +13,7 @@ FACTS_FILE = Path(__file__).resolve().parent.parent / "knowledge" / "vienna_fact
 
 TOPICS = [
     "meldezettel", "eu_registration", "residence_permit_renewal", "documents",
-    "health_insurance", "tuition_fee", "deadlines",
+    "health_insurance", "tuition_fee", "deadlines", "tax", "orf_fee", "university",
 ]
 
 # Extra search words per topic, so plain questions find the right facts.
@@ -25,6 +25,9 @@ SYNONYMS = {
     "health_insurance": ["insurance", "oegk", "versicherung", "e-card"],
     "tuition_fee": ["tuition", "studienbeitrag", "fee", "oeh", "semester"],
     "deadlines": ["deadline", "frist", "appeal", "einspruch", "beschwerde", "weekend", "holiday"],
+    "tax": ["tax", "steuer", "finanzamt", "refund", "gutschrift", "arbeitnehmerveranlagung", "lohnsteuer", "finanzonline"],
+    "orf_fee": ["orf", "gis", "obs", "haushaltsabgabe", "tv", "radio"],
+    "university": ["university", "uni", "continuation", "fortsetzung", "semester", "enrolment", "u:space"],
 }
 
 _FACTS = None
