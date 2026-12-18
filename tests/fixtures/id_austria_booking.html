@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Terminvereinbarung</title></head>
+<body>
+<p>Please select the state for which available appointments should be found.</p>
+<select id="bundesland#terminanfrage@.@main">
+  <option>Please choose</option>
+  <option>Burgenland</option>
+  <option>Wien</option>
+</select>
+<div id="topic-wrap" hidden>
+  <p>Please select from the list for which topic you need an appointment</p>
+  <input id="schlagwort.textbox#terminanfrage@.@main" type="text">
+  <button type="button" id="topic-hit" hidden>ID Austria – Registration</button>
+</div>
+<div id="location-wrap" hidden>
+  <p>Please select a location for which available appointments should be found.</p>
+  <select id="stelle#terminanfrage@.@main">
+    <option>Please choose</option>
+    <option>Landespolizeidirektion Wien Polizeikommissariat Josefstadt - Verwaltungspolizei und innere Organisation</option>
+    <option>Landespolizeidirektion Wien Polizeikommissariat Floridsdorf - Verwaltungspolizei und innere Organisation</option>
+  </select>
+</div>
+<div id="people-wrap" hidden>
+  <p>Select the number of people, as this number depends on the required processing time.</p>
+  <select id="anzahl#terminanfrage@.@main">
+    <option>Please choose</option>
+    <option>1</option>
+    <option>2</option>
+  </select>
+</div>
+<div id="person-wrap" hidden>
+  <p>Last name</p><input id="nachname#terminanfrage@.@main">
+  <p>First name</p><input id="vorname#terminanfrage@.@main">
+  <p>Date of birth</p><input id="geburtsdatum#terminanfrage@.@main">
+  <p>Phone number</p><input id="telefonnummer#terminanfrage@.@main">
+  <p>Please enter a valid e-mail address if you wish to receive confirmation by e-mail.</p>
+  <input id="email#terminanfrage@.@main" type="email">
+</div>
+<button type="button" id="timeslots#@.@timeslotssub" disabled>Show available appointments</button>
+<div id="list" hidden>
+  <p>Choose an available appointment from list</p>
+  <table id="slots"></table>
+  <button type="button" id="prev">Show previous dates</button>
+  <button type="button" id="more">Show more dates</button>
+</div>
+<script>
+  window.booked = false;
+  const later = [
+    ["25.05.2027", "10:00"],
+    ["26.05.2027", "09:00"],
+    ["25.05.2027", "08:15"],
+    ["01.06.2027", "08:00"]
+  ];
+  const earlier = [
+    ["18.05.2027", "11:45"],
+    ["25.05.2027", "08:15"],
+    ["25.05.2027", "08:30"],
+    ["25.05.2027", "10:00"]
+  ];
+  function row(date, time) {
+    return "<tr><td>" + date + " " + time + ":00</td><td><button type=\"button\" onclick=\"window.booked = true\">Book appointment</button></td></tr>";
+  }
+  function showRows(rows) {
+    document.getElementById("slots").innerHTML = rows.map(pair => row(pair[0], pair[1])).join("");
+  }
+  document.getElementById("bundesland#terminanfrage@.@main").addEventListener("change", function () {
+    document.getElementById("topic-wrap").hidden = this.value !== "Wien";
+  });
+  document.getElementById("schlagwort.textbox#terminanfrage@.@main").addEventListener("input", function () {
+    document.getElementById("topic-hit").hidden = this.value.indexOf("ID Austria") === -1;
+  });
+  document.getElementById("topic-hit").addEventListener("click", function () {
+    document.getElementById("location-wrap").hidden = false;
+  });
+  document.getElementById("stelle#terminanfrage@.@main").addEventListener("change", function () {
+    document.getElementById("people-wrap").hidden = this.value.indexOf("Floridsdorf") === -1;
+  });
+  document.getElementById("anzahl#terminanfrage@.@main").addEventListener("change", function () {
+    document.getElementById("person-wrap").hidden = this.value !== "1";
+  });
+  document.getElementById("person-wrap").addEventListener("input", function () {
+    const ready = ["nachname", "vorname", "geburtsdatum", "telefonnummer"].every(function (prefix) {
+      return document.getElementById(prefix + "#terminanfrage@.@main").value.trim();
+    });
+    document.getElementById("timeslots#@.@timeslotssub").disabled = !ready;
+  });
+  document.getElementById("timeslots#@.@timeslotssub").addEventListener("click", function () {
+    showRows(later);
+    document.getElementById("list").hidden = false;
+  });
+  document.getElementById("prev").addEventListener("click", function () {
+    showRows(earlier);
+    this.disabled = true;
+  });
+</script>
+</body>
+</html>

@@ -6,3 +6,4 @@ pypdf
 pillow
 pypdfium2
 fpdf2
+playwright

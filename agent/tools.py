@@ -1,5 +1,10 @@
 """Tools the agent can call. Each one has a function and a JSON schema."""
 
+from agent import booking
+from agent import facts
+from agent import gmail
+from agent import letter_decoder
+from agent import preflight
 from agent import intake
 from agent import knowledge
 from agent import storage
@@ -184,7 +189,61 @@ TOOLS = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "draft_email",
+            "description": "Write a formal German email draft for a step or letter. Does not send it.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "step_id": {"type": "string"},
+                    "letter_id": {"type": "string"},
+                    "purpose": {"type": "string"},
+                },
+                "required": ["purpose"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "find_appointment",
+            "description": "Fill the ID Austria booking form and read the earliest slots. Never presses Book.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "person_id": {"type": "string"},
+                    "station": {"type": "string"},
+                },
+                "required": ["person_id"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "save_gmail_draft",
+            "description": "Save a finished draft into the Gmail Drafts folder over IMAP. Does not send it.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "to": {"type": "string"},
+                    "subject": {"type": "string"},
+                    "body": {"type": "string"},
+                },
+                "required": ["subject", "body"],
+                "additionalProperties": False,
+            },
+        },
+    },
 ]
+
+TOOLS.append(letter_decoder.TOOL_SCHEMA)
+TOOLS.append(preflight.TOOL_SCHEMA)
+TOOLS.append(facts.TOOL_SCHEMA)
 
 
 def get_plan():
@@ -310,6 +369,31 @@ def add_step(key):
 
 
 def run_tool(name, args):
+    if name == "lookup_facts":
+        return facts.run_tool(args, storage.get_profile())
+    if name == "decode_letter":
+        args = dict(args or {})
+        args.setdefault("vault_doc_types", [d.get("type") for d in storage.list_documents()])
+        return letter_decoder.run_tool(args)
+    if name == "run_preflight":
+        docs = []
+        for d in storage.list_documents():
+            if d.get("replaced"):
+                continue
+            doc = {
+                **d,
+                "doc_type": d.get("type"),
+                "file": d.get("file_path"),
+                "address_on_doc": d.get("address"),
+            }
+            path = d.get("file_path")
+            if path:
+                extracted = preflight.extract_document_fields(path)
+                for key, value in extracted.items():
+                    if value not in (None, "") and not doc.get(key):
+                        doc[key] = value
+            docs.append(doc)
+        return preflight.run_tool(args, storage.get_profile(), docs)
     args = args or {}
     if name == "get_plan":
         return get_plan()
@@ -348,4 +432,21 @@ def run_tool(name, args):
         return intake.classify_document(args.get("text") or "")
     if name == "receive_file":
         return intake.receive_file(args.get("path"))
+    if name == "draft_email":
+        step_id = args.get("step_id") or None
+        letter_id = args.get("letter_id") or None
+        if not step_id and not letter_id:
+            letters = storage.list_letters()
+            if not letters:
+                return {"ok": False, "error": "No letter to draft from."}
+            letter_id = letters[-1].get("id")
+        return gmail.draft_email(
+            step_id=step_id,
+            letter_id=letter_id,
+            purpose=args.get("purpose") or "",
+        )
+    if name == "save_gmail_draft":
+        return gmail.save_gmail_draft(args)
+    if name == "find_appointment":
+        return booking.find_appointment(args.get("person_id"), station=args.get("station"))
     return {"error": f"unknown tool: {name}"}

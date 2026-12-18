@@ -1,0 +1,299 @@
+{
+  "version": "2026-12-18",
+  "note": "Verified facts for AmtsBuddy. Every fact has an official or university source and the date it was checked. Amounts change every year: re-check facts whose valid_for is a single year.",
+  "facts": [
+    {
+      "id": "meldezettel_deadline",
+      "topic": "meldezettel",
+      "applies_to": "everyone",
+      "fact": "You must register your address (Meldezettel) within 3 days of moving into a flat or room. This applies to a main or a secondary residence.",
+      "consequence": "Registering late can be fined.",
+      "action": "Fill in the Meldezettel, have your landlord (Unterkunftgeber) sign it, and hand it in at any Magistratisches Bezirksamt in Vienna with your passport.",
+      "numbers": {
+        "days": 3
+      },
+      "sources": [
+        "https://www.oesterreich.gv.at/de/themen/persoenliche_dokumente_und_bestaetigungen/an__abmeldung_des_wohnsitzes/Seite.1180200.html",
+        "https://www.oesterreich.gv.at/de/lebenslagen/Ich-wohne-bald-in-einem-neuen-Zuhause/Melden.html",
+        "https://www.wien.gv.at/verwaltung/meldeservice/pdf/meldezettel.pdf"
+      ],
+      "valid_for": "ongoing",
+      "checked_on": "2026-12-18",
+      "confidence": "high"
+    },
+    {
+      "id": "meldezettel_documents",
+      "topic": "meldezettel",
+      "applies_to": "everyone",
+      "fact": "To register you need the completed Meldezettel form, signed by you and by the landlord, and for non-Austrians a travel document such as a passport. Registration is free.",
+      "action": "Bring the signed Meldezettel and your passport. Keep the Meldebestätigung you get: MA 35 asks for it, for example for permit renewals.",
+      "sources": [
+        "https://www.wien.gv.at/verwaltung/meldeservice/pdf/meldezettel.pdf",
+        "https://www.oesterreich.gv.at/de/themen/persoenliche_dokumente_und_bestaetigungen/an__abmeldung_des_wohnsitzes/Seite.1180200.html"
+      ],
+      "valid_for": "ongoing",
+      "checked_on": "2026-12-18",
+      "confidence": "high"
+    },
+    {
+      "id": "meldezettel_change",
+      "topic": "meldezettel",
+      "applies_to": "everyone",
+      "fact": "A change of address must also be reported within 3 days, and you must deregister (Abmeldung) when you leave a flat.",
+      "action": "When you move: deregister the old address and register the new one at the same time.",
+      "numbers": {
+        "days": 3
+      },
+      "sources": [
+        "https://www.oesterreich.gv.at/de/lebenslagen/Ich-wohne-bald-in-einem-neuen-Zuhause/Melden.html"
+      ],
+      "valid_for": "ongoing",
+      "checked_on": "2026-12-18",
+      "confidence": "high"
+    },
+    {
+      "id": "eu_registration_deadline",
+      "topic": "eu_registration",
+      "applies_to": "eu",
+      "fact": "EU/EEA and Swiss citizens who stay longer than 3 months need a registration certificate (Anmeldebescheinigung) and must apply at the latest 4 months after entering Austria.",
+      "action": "Book an appointment at the MA 35 EWR office for your district and bring the application form, a valid ID card or passport, and the supporting documents (originals and copies).",
+      "numbers": {
+        "months_after_entry": 4
+      },
+      "sources": [
+        "https://www.wien.gv.at/verwaltung/einwanderung/ewr/",
+        "https://www.oesterreich.gv.at/de/themen/eu_und_international/recht_in_der_eu/Seite.2394001"
+      ],
+      "valid_for": "ongoing",
+      "checked_on": "2026-12-18",
+      "confidence": "high"
+    },
+    {
+      "id": "eu_registration_office",
+      "topic": "eu_registration",
+      "applies_to": "eu",
+      "fact": "In Vienna, MA 35 Referat 5.0 (Arndtstraße 65-67, 1120 Wien) handles districts 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14 and 23; Referat 5.1 handles districts 1, 2, 9, 15 to 22.",
+      "action": "Find your district from your postcode (1040 = 4th district) and book at the matching office.",
+      "sources": [
+        "https://international.univie.ac.at/en/student-mobility/incoming-students/erasmus-international-mobility/entry-and-residence-regulations",
+        "https://www.akbild.ac.at/en/resolveuid/8325db8ddc173bb906488478c04f6df0"
+      ],
+      "valid_for": "ongoing",
+      "checked_on": "2026-12-18",
+      "confidence": "high"
+    },
+    {
+      "id": "renewal_timing",
+      "topic": "residence_permit_renewal",
+      "applies_to": "non_eu",
+      "fact": "A residence permit renewal (Verlängerungsantrag) must be filed before the current permit expires, and at the earliest 3 months before it expires. A renewal filed after expiry counts as a first application, which may have to be filed abroad.",
+      "consequence": "Filing late can mean starting again with a first application from your home country.",
+      "action": "File the renewal in the 3 months before your permit expires. Put the earliest filing date in your calendar.",
+      "numbers": {
+        "earliest_months_before_expiry": 3
+      },
+      "sources": [
+        "https://www.oesterreich.gv.at/de/themen/menschen_aus_anderen_staaten/aufenthalt/3/2/1/Seite.120102",
+        "https://oead.at/de/nach-oesterreich/scholars/waehrend-des-aufenthaltes/aufenthaltsbewilligung/verlaengerung-aufenthaltstitel"
+      ],
+      "valid_for": "ongoing",
+      "checked_on": "2026-12-18",
+      "confidence": "high"
+    },
+    {
+      "id": "renewal_study_success",
+      "topic": "residence_permit_renewal",
+      "applies_to": "non_eu",
+      "fact": "For a student permit renewal after the first year, you need proof of study success in the previous academic year: passed exams worth at least 16 ECTS or 8 semester hours, plus a current Studienblatt / enrolment confirmation.",
+      "consequence": "Without enough ECTS the renewal is usually refused, unless you can show reasons outside your control (for example illness).",
+      "action": "Download the Studienerfolgsnachweis for the last academic year and check it shows at least 16 ECTS.",
+      "numbers": {
+        "min_ects": 16,
+        "min_semester_hours": 8
+      },
+      "sources": [
+        "https://oead.at/de/nach-oesterreich/scholars/waehrend-des-aufenthaltes/aufenthaltsbewilligung/verlaengerung-aufenthaltstitel"
+      ],
+      "valid_for": "ongoing",
+      "checked_on": "2026-12-18",
+      "confidence": "high"
+    },
+    {
+      "id": "student_financial_minimum_2026",
+      "topic": "residence_permit_renewal",
+      "applies_to": "non_eu",
+      "fact": "Students must prove sufficient funds: 722.58 EUR per month up to age 24 and 1,308.39 EUR per month from age 24 (2026 values), for at most 12 months in advance.",
+      "action": "Show a bank statement, savings book or scholarship letter covering the monthly amount times the months of the new permit (max. 12).",
+      "numbers": {
+        "under_24_eur_month": 722.58,
+        "from_24_eur_month": 1308.39,
+        "max_months": 12
+      },
+      "sources": [
+        "https://www.oesterreich.gv.at/de/themen/bildung_und_ausbildung/hochschulen/universitaet/1/1/Seite.160201"
+      ],
+      "valid_for": "2026",
+      "checked_on": "2026-12-18",
+      "confidence": "high"
+    },
+    {
+      "id": "decision_period",
+      "topic": "residence_permit_renewal",
+      "applies_to": "non_eu",
+      "fact": "The decision period for a student residence permit is 90 days, and it is extended by another 90 days if documents have to be submitted later (Nachreichung).",
+      "consequence": "One missing document can delay the decision by up to 3 months.",
+      "action": "Submit a complete set of documents the first time.",
+      "numbers": {
+        "days": 90,
+        "extra_days_if_documents_requested": 90
+      },
+      "sources": [
+        "https://oead.at/de/nach-oesterreich/einreise-und-aufenthalt/aufenthaltsbewilligung-student-kein-mobilitaetsprogramm"
+      ],
+      "valid_for": "ongoing",
+      "checked_on": "2026-12-18",
+      "confidence": "high"
+    },
+    {
+      "id": "permit_validity_12_months",
+      "topic": "residence_permit_renewal",
+      "applies_to": "non_eu",
+      "fact": "The student residence permit is usually issued for 12 months, so non-EU students renew it every year.",
+      "action": "Expect the renewal every year and start collecting documents early.",
+      "sources": [
+        "https://stv-pharmazie.oeh.univie.ac.at/wp-content/uploads/2022/09/Tipps-Tricks-Auslaendische-Studierende.pdf",
+        "https://www.oesterreich.gv.at/de/themen/menschen_aus_anderen_staaten/aufenthalt/3/2/1/1/Seite.120121"
+      ],
+      "valid_for": "ongoing",
+      "checked_on": "2026-12-18",
+      "confidence": "medium"
+    },
+    {
+      "id": "passport_photo",
+      "topic": "documents",
+      "applies_to": "non_eu",
+      "fact": "Passport photos for residence permit applications must be 35 mm wide and 45 mm high, following the BMI photo criteria.",
+      "action": "Bring a recent 35 x 45 mm photo that meets the criteria at bmi.gv.at/passbildkriterien.",
+      "sources": [
+        "https://www.bmi.gv.at/312/60a/files/B/Erklaerungen/19_Aufenthaltsbewilligung_Student_Erklaerung_bf_15072025.pdf",
+        "https://www.bmi.gv.at/passbildkriterien"
+      ],
+      "valid_for": "ongoing",
+      "checked_on": "2026-12-18",
+      "confidence": "high"
+    },
+    {
+      "id": "oegk_student_insurance_2026",
+      "topic": "health_insurance",
+      "applies_to": "student",
+      "fact": "Students without other cover can self-insure with ÖGK at a reduced rate of 78.84 EUR per month (2026 value), if their total income is below 15,000 EUR per calendar year.",
+      "action": "Apply for the studentische Selbstversicherung at ÖGK and keep the confirmation for MA 35.",
+      "numbers": {
+        "eur_month": 78.84,
+        "max_income_eur_year": 15000
+      },
+      "sources": [
+        "https://www.oesterreich.gv.at/themen/bildung_und_ausbildung/hochschulen/universitaet/4/1/Seite.160809.html"
+      ],
+      "valid_for": "2026",
+      "checked_on": "2026-12-18",
+      "confidence": "high"
+    },
+    {
+      "id": "general_self_insurance_2026",
+      "topic": "health_insurance",
+      "applies_to": "everyone",
+      "fact": "The general ÖGK self-insurance (without the student rate) costs 565.25 EUR per month (2026 value).",
+      "action": "Check whether you qualify for the student rate first.",
+      "numbers": {
+        "eur_month": 565.25
+      },
+      "sources": [
+        "https://www.oesterreich.gv.at/themen/gesundheit/selbstversicherung_in_der_krankenversicherung.html"
+      ],
+      "valid_for": "2026",
+      "checked_on": "2026-12-18",
+      "confidence": "high"
+    },
+    {
+      "id": "tuition_fee_non_eu",
+      "topic": "tuition_fee",
+      "applies_to": "non_eu",
+      "fact": "Regular students from third countries with a student residence permit generally pay a tuition fee of 726.72 EUR per semester, plus the ÖH fee. EU/EEA students pay 363.36 EUR per semester only after exceeding the standard study duration.",
+      "action": "Pay the fee in the payment period every semester; check your university for waivers.",
+      "numbers": {
+        "non_eu_eur_semester": 726.72,
+        "eu_over_duration_eur_semester": 363.36
+      },
+      "sources": [
+        "https://www.oesterreich.gv.at/de/themen/bildung_und_ausbildung/hochschulen/universitaet/Seite.160104",
+        "https://www.bmwet.gv.at/bmafjgvat/wissenschaft/studium/studienbeitr%C3%A4ge.html"
+      ],
+      "valid_for": "2026",
+      "checked_on": "2026-12-18",
+      "confidence": "high"
+    },
+    {
+      "id": "tuition_fee_ukraine_univie",
+      "topic": "tuition_fee",
+      "applies_to": "non_eu",
+      "nationality": "Ukraine",
+      "fact": "The University of Vienna has waived the tuition fee automatically for students with Ukrainian citizenship in recent semesters; they paid only the ÖH fee. Whether the waiver applies to the current semester must be checked on the university's page.",
+      "action": "Check the University of Vienna tuition fee page for the current semester before paying.",
+      "sources": [
+        "https://studieren.univie.ac.at/studienbeitrag/hoehe-studienbeitrag",
+        "https://studieren.univie.ac.at/studieren-und-lernen/finanzielles/studien-/oeh-beitrag/erlass-und-rueckerstattung"
+      ],
+      "valid_for": "check each semester",
+      "checked_on": "2026-12-18",
+      "confidence": "check"
+    },
+    {
+      "id": "univie_payment_periods",
+      "topic": "tuition_fee",
+      "applies_to": "student",
+      "fact": "At the University of Vienna, the payment period for the summer semester 2027 is 11 January to 31 March 2027 (winter semester 2026/27: 13 July to 31 October 2026). Payments can take up to 7 days to arrive, and the payment reference changes every semester.",
+      "action": "Pay early in the period with the current semester's payment reference.",
+      "numbers": {
+        "ss2027_start": "2027-01-11",
+        "ss2027_end": "2027-03-31"
+      },
+      "sources": [
+        "https://studieren.univie.ac.at/studieren-und-lernen/finanzielles/studien-/oeh-beitrag/einzahlung-meldung-der-fortsetzung"
+      ],
+      "valid_for": "2026/27",
+      "checked_on": "2026-12-18",
+      "confidence": "high"
+    },
+    {
+      "id": "deadline_weekend_rule",
+      "topic": "deadlines",
+      "applies_to": "everyone",
+      "fact": "If a deadline in an administrative procedure ends on a Saturday, Sunday, public holiday, Good Friday or 24 December, it moves to the next working day (§ 33 Abs 2 AVG). Posting on the last day counts.",
+      "action": "Still send early, and keep the postal receipt.",
+      "sources": [
+        "https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10005768&Paragraf=33"
+      ],
+      "valid_for": "ongoing",
+      "checked_on": "2026-12-18",
+      "confidence": "high"
+    },
+    {
+      "id": "appeal_periods",
+      "topic": "deadlines",
+      "applies_to": "everyone",
+      "fact": "Against a fine (Strafverfügung) you can file an objection (Einspruch) within 2 weeks of delivery; against an official decision (Bescheid) you can file a complaint (Beschwerde) within 4 weeks of delivery. The letter's Rechtsmittelbelehrung states the exact period.",
+      "action": "Note the day you received the letter. For disputes, get advice from ÖH Beratung or the Arbeiterkammer.",
+      "numbers": {
+        "einspruch_weeks": 2,
+        "beschwerde_weeks": 4
+      },
+      "sources": [
+        "https://www.oesterreich.gv.at/de/themen/persoenliche_dokumente_und_bestaetigungen/an__abmeldung_des_wohnsitzes/Seite.1180200.html"
+      ],
+      "valid_for": "ongoing",
+      "checked_on": "2026-12-18",
+      "confidence": "medium"
+    }
+  ]
+}

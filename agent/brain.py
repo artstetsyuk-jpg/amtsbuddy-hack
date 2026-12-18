@@ -13,6 +13,7 @@ from agent import tools
 RETRY_STATUSES = (429, 500, 503)
 RETRY_WAITS = (5, 15)
 NOT_BOOKED_YET = "👉 Not booked yet – press ✅ Book it"
+DRAFT_IN_GMAIL = "The draft is in Gmail. Review it and send it yourself."
 
 
 class AIBusy(Exception):
@@ -123,6 +124,62 @@ def _only_prepared(plan):
     return booking, email
 
 
+def _draft_was_saved(result):
+    return isinstance(result, dict) and bool(result.get("ok"))
+
+
+def _draft_was_made(name, result):
+    if name == "save_gmail_draft":
+        return _draft_was_saved(result)
+    if name != "draft_email" or not isinstance(result, dict):
+        return False
+    return bool(result.get("saved") or result.get("ok")) and bool(result.get("body") or result.get("saved"))
+
+
+def _preflight_fixes(result):
+    lines = []
+    seen = set()
+    items = result.get("blocking") or [
+        item for item in (result.get("checks") or [])
+        if item.get("status") in ("fail", "missing", "red")
+    ]
+    for item in items:
+        fix = (item.get("fix") or item.get("detail") or "").strip()
+        if not fix or fix in seen:
+            continue
+        seen.add(fix)
+        lines.append("- " + fix)
+    if not lines:
+        missing = result.get("missing_documents") or []
+        if missing:
+            lines.append("- Missing: " + ", ".join(str(item) for item in missing))
+    if not lines:
+        return ""
+    return "Pre-flight is red. Fix these first:\n" + "\n".join(lines)
+
+
+def _close_reply(reply, turn):
+    """Facts from this turn's tools, added after the model stops."""
+    reply = reply or ""
+    saved = False
+    made = False
+    red = None
+    for name, result in turn:
+        if name == "save_gmail_draft" and _draft_was_saved(result):
+            saved = True
+        if _draft_was_made(name, result):
+            made = True
+        if name == "run_preflight" and isinstance(result, dict) and result.get("status") == "red":
+            red = result
+    if saved and DRAFT_IN_GMAIL not in reply:
+        reply = (reply.rstrip() + "\n" + DRAFT_IN_GMAIL).strip()
+    if red and not made:
+        fixes = _preflight_fixes(red)
+        if fixes and fixes not in reply:
+            reply = (reply.rstrip() + "\n" + fixes).strip()
+    return reply
+
+
 def _guard_reply(reply):
     """The model must not claim a prepared booking or email is already done."""
     booking_prepared, email_prepared = _only_prepared(storage.get_plan())
@@ -173,6 +230,7 @@ def run_agent(user_message=None, event=None, channel="web", max_steps=8):
     confirmations = []
     reply = ""
     seen = {}
+    turn = []
 
     for _ in range(max_steps):
         try:
@@ -208,6 +266,8 @@ def run_agent(user_message=None, event=None, channel="web", max_steps=8):
                     result = tools.run_tool(name, args)
                     seen[signature] = _fingerprint()
                     blocked = False
+            if not blocked:
+                turn.append((name, result))
             storage.append_activity({
                 "tool": name,
                 "args": args,
@@ -226,6 +286,7 @@ def run_agent(user_message=None, event=None, channel="web", max_steps=8):
         if not reply:
             reply = "I paused here. Everything done so far is saved."
 
+    reply = _close_reply(reply, turn)
     reply = _guard_reply(reply)
     if user_message:
         storage.append_message({

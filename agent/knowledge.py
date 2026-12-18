@@ -118,7 +118,7 @@ STEPS = {
         "title": "Renew your residence permit",
         "why": "Non-EU students must renew the Aufenthaltsbewilligung before it expires.",
         "applies": "non_eu",
-        "deadline_rule": "Before the current residence permit expires.",
+        "deadline_rule": "File no earlier than 3 months before the permit expires, and before it expires.",
         "documents": [
             "passport",
             "residence_permit",
@@ -230,6 +230,14 @@ def _add_months(start, months):
     month = month_index % 12 + 1
     day = min(start.day, calendar.monthrange(year, month)[1])
     return date(year, month, day)
+
+
+def renewal_bounds(profile):
+    """Earliest filing day and last day: 3 months before expiry, then the expiry itself."""
+    permit = parse_date(profile.get("permit_valid_until"))
+    if not permit:
+        return None, None
+    return _add_months(permit, -3), permit
 
 
 def deadline_for(key, profile):
@@ -365,7 +373,10 @@ def make_step(key, profile, already_done=None):
     already_done = already_done or []
     done = key in already_done
     deadline = deadline_for(key, profile)
-    return {
+    earliest = None
+    if key == "residence_permit_renewal":
+        earliest, deadline = renewal_bounds(profile)
+    step = {
         "id": key,
         "title": spec["title"],
         "why": spec["why"],
@@ -385,6 +396,9 @@ def make_step(key, profile, already_done=None):
         "sources": list(spec["sources"]),
         "real_world": spec["done_when_doc"] is None,
     }
+    if earliest:
+        step["earliest_date"] = earliest.isoformat()
+    return step
 
 
 def _address_matches(document, profile):
@@ -484,6 +498,8 @@ def apply_auto_rules(plan):
             continue
         if status == "done":
             continue
+        if status == "slot_found":
+            continue
         if not missing:
             step["status"] = "docs_ready"
             step["waiting_question"] = None
@@ -525,7 +541,7 @@ def lookup_rules(topic):
         }
     spec = STEPS[found]
     profile = storage.get_profile()
-    return {
+    result = {
         "ok": True,
         "topic": found,
         "title": spec["title"],
@@ -540,3 +556,11 @@ def lookup_rules(topic):
         "office": office_for(found, profile),
         "sources": list(spec["sources"]),
     }
+    if found == "residence_permit_renewal":
+        earliest, permit_end = renewal_bounds(profile)
+        if earliest and permit_end:
+            result["earliest_date"] = earliest.isoformat()
+            result["deadline"] = permit_end.isoformat()
+            if datetime.now(config.TZ).date() < earliest:
+                result["answer"] = f"You cannot file yet. The earliest date is {earliest.strftime('%d.%m.%Y')}."
+    return result
