@@ -56,6 +56,7 @@ NUM_WORDS = {
     "eine": 1,
     "eins": 1,
     "ein": 1,
+    "eines": 1,
     "zwei": 2,
     "drei": 3,
     "vier": 4,
@@ -76,7 +77,7 @@ _NUM_GROUP = (
     + "|".join(sorted(NUM_WORDS, key=len, reverse=True))
     + r"|\d{1,3})"
 )
-_UNIT_GROUP = r"(?P<unit>tagen|tage|tag|wochen|woche|monaten|monate|monat)"
+_UNIT_GROUP = r"(?P<unit>tagen|tage|tag|wochen|woche|monaten|monate|monats|monat)"
 _PREFIX = (
     r"(?:bis\b(?:\s+(?:spätestens|spaetestens))?(?:\s+zum)?"
     r"|(?:spätestens|spaetestens)\b(?:\s+am)?)"
@@ -115,6 +116,22 @@ _AMOUNT = re.compile(
 _REFERENCE = re.compile(
     r"(?:Gesch[aä]ftszahl|Aktenzahl|\bGZ\b|\bZahl\b)\s*:?\s*"
     r"([A-Z]{1,6}\s?\d{0,4}(?:[-/][A-Z0-9]+)+)",
+    re.IGNORECASE,
+)
+# Steuernummer, Beitragsnummer, Matrikelnummer. Never a Versicherungsnummer.
+_NAMED_REFERENCE = re.compile(
+    r"\b(?:Steuernummer|Beitragsnummer|Matrikelnummer)\b\s*:?\s*"
+    r"(\d+(?:[ ]+\d+)*(?:/\d+)?)",
+    re.IGNORECASE,
+)
+_REFUND = re.compile(
+    r"Gutschrift\w*\s*:?\s*(?:EUR|€)\s*(\d{1,3}(?:\.\d{3})*,\d{2}|\d+,\d{2})",
+    re.IGNORECASE,
+)
+_PAY_BY_DATE = re.compile(
+    r"\b(?:einzuzahlen|einzahlen|überweisen|ueberweisen)\b.{0,180}?"
+    r"\bbis\s+\d{1,2}\.\d{1,2}\.\d{4}"
+    r"|\bzahl(?:en|t)\b.{0,180}?\bbis\s+\d{1,2}\.\d{1,2}\.\d{4}.{0,80}?\bein\b",
     re.IGNORECASE,
 )
 _CITY_DATE_NUM = re.compile(
@@ -423,6 +440,8 @@ def letter_type(text, must_appear):
         return "request_documents"
     if re.search(r"\b(?:Mahnung|Zahlschein|Vorschreibung)\b", text, re.IGNORECASE):
         return "payment_demand"
+    if _PAY_BY_DATE.search(text):
+        return "payment_demand"
     if re.search(
         r"Geschäftszahl|Aktenzahl|\bGZ\b|\bBescheid\b|Magistratsabteilung|\bMA\s*\d|"
         r"Sehr geehrte|Landespolizeidirektion|Finanzamt|Meldeamt",
@@ -445,6 +464,7 @@ def find_authority(text):
     add(r"Magistratsabteilung\s*62|\bMA\s*62\b|\bMeldeamt\b", "MA 62", 1)
     add(r"\bÖGK\b|Österreichische Gesundheitskasse", "ÖGK", 2)
     add(r"\bFinanzamt\b", "Finanzamt", 3)
+    add(r"\bOBS\b|ORF-Beitrags?\s*Service|ORF-Beitrag", "OBS (ORF-Beitrag)", 3)
     add(r"Landespolizeidirektion\s+Wien", "Landespolizeidirektion Wien", 4)
     add(r"Landespolizeidirektion", "Landespolizeidirektion", 5)
     add(r"Magistratisches Bezirksamt", "Magistratisches Bezirksamt", 6)
@@ -473,7 +493,35 @@ def find_reference(text):
         ref = re.sub(r"\s+", "", match.group(1)).rstrip(".,;)")
         if re.search(r"\d", ref) and 5 <= len(ref) <= 48:
             return ref
+    named = _NAMED_REFERENCE.search(text)
+    if named:
+        ref = re.sub(r"[ ]{2,}", " ", named.group(1)).strip().rstrip(".,;)")
+        if re.search(r"\d", ref) and 5 <= len(ref) <= 48:
+            return ref
     return None
+
+
+def _parse_money(raw):
+    if not raw:
+        return None
+    if "," in raw:
+        number = raw.replace(".", "").replace(",", ".")
+    elif re.fullmatch(r"\d{1,3}(?:\.\d{3})+", raw):
+        number = raw.replace(".", "")
+    else:
+        number = raw
+    try:
+        return round(float(number), 2)
+    except ValueError:
+        return None
+
+
+def find_refund(text):
+    """Money the authority pays back, taken from a Gutschrift amount."""
+    match = _REFUND.search(text or "")
+    if not match:
+        return None
+    return _parse_money(match.group(1))
 
 
 def _date_from_numeric(day, month, year):
@@ -514,15 +562,8 @@ def find_amounts(text, spans):
         raw = match.group(1) or match.group(2)
         if not raw:
             continue
-        if "," in raw:
-            number = raw.replace(".", "").replace(",", ".")
-        elif re.fullmatch(r"\d{1,3}(?:\.\d{3})+", raw):
-            number = raw.replace(".", "")
-        else:
-            number = raw
-        try:
-            value = round(float(number), 2)
-        except ValueError:
+        value = _parse_money(raw)
+        if value is None:
             continue
         amounts.append({
             "amount": value,
@@ -716,7 +757,7 @@ def find_appeal(text, kind, delivered_on):
 
     appeal = {
         "right": right,
-        "period": own["phrase"] if own else default_period,
+        "period": _period_label(own["count"], own["unit"]) if own else default_period,
         "from": "delivery",
         "source": "letter" if own else "general rule – check the Rechtsmittelbelehrung",
     }
@@ -763,6 +804,14 @@ def explain_consequence(sentence):
         parts.append("A late-payment surcharge can be added.")
     if re.search(r"Mahngebühr|Mahngebuehr", sentence, re.IGNORECASE):
         parts.append("A reminder fee can be added.")
+    if re.search(r"Selbstversicherung", sentence, re.IGNORECASE) and re.search(
+        r"\bendet\b|\benden\b", sentence, re.IGNORECASE
+    ):
+        parts.append("Your health insurance ends.")
+    if re.search(r"\bStudium\b", sentence, re.IGNORECASE) and re.search(
+        r"geschlossen", sentence, re.IGNORECASE
+    ):
+        parts.append("Your study is closed.")
     generic = re.search(r"\b(?:andernfalls|widrigenfalls|ansonsten|sonst)\b", sentence, re.IGNORECASE)
     if generic and parts:
         parts[0] = "If you do not act in time: " + parts[0][0].lower() + parts[0][1:]
@@ -883,6 +932,8 @@ def red_flags(text, deadlines, appeal, must_appear, delivery, letter_iso, today)
         flags.append("Unpaid fine can become a substitute prison sentence")
     if re.search(r"zurückgewiesen|zurueckgewiesen|abgewiesen", text, re.IGNORECASE):
         flags.append("Application may be rejected if documents are missing")
+    if re.search(r"Aufenthaltsbewilligung", text, re.IGNORECASE):
+        flags.append("This can affect your residence permit")
     if delivery.get("hint"):
         flags.append("Registered letter – deadline may already be running")
     letter_day = parse_iso(letter_iso)
@@ -970,6 +1021,8 @@ def build_summary(result):
     else:
         lines = ["An Austrian authority wrote this letter."]
     lines.append(_TYPE_LINES.get(result["letter_type"], _TYPE_LINES["unknown"]))
+    if result.get("refund"):
+        lines.append(f"You get EUR {result['refund']:.2f} back.")
     urgent = result["most_urgent"]
     if urgent and urgent.get("due_date"):
         shown = _dot_iso(urgent["due_date"])
@@ -1031,6 +1084,7 @@ def decode_letter(text, letter_date=None, delivered_on=None, today=None, vault_d
     appeal = find_appeal(text, kind, delivered_on)
     delivery = find_delivery(text)
     amounts = find_amounts(text, spans)
+    refund = find_refund(text)
     requested = find_documents(text, spans)
     reference = find_reference(text)
     urgent = pick_most_urgent(deadlines)
@@ -1040,6 +1094,7 @@ def decode_letter(text, letter_date=None, delivered_on=None, today=None, vault_d
         "reference_number": reference,
         "letter_date_found": letter_date_found,
         "amounts": amounts,
+        "refund": refund,
         "deadlines": deadlines,
         "most_urgent": urgent,
         "appeal": appeal,
