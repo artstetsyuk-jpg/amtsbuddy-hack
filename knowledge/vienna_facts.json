@@ -294,6 +294,105 @@
       "valid_for": "ongoing",
       "checked_on": "2026-12-18",
       "confidence": "medium"
+    },
+    {
+      "id": "tax_refund_five_years",
+      "topic": "tax",
+      "applies_to": "everyone",
+      "fact": "Employees can file a tax return (Arbeitnehmerveranlagung) for up to five years back – for example for 2025 until the end of December 2030. Students with a part-time job often get money back.",
+      "action": "File it on FinanzOnline (or ID Austria) for each of the last five years you worked in Austria.",
+      "numbers": {
+        "years_back": 5
+      },
+      "sources": [
+        "https://www.oesterreich.gv.at/themen/arbeit_beruf_und_pension/arbeitnehmerveranlagung/Seite.340000.html"
+      ],
+      "valid_for": "ongoing",
+      "checked_on": "2026-12-18",
+      "confidence": "high"
+    },
+    {
+      "id": "tax_automatic_refund",
+      "topic": "tax",
+      "applies_to": "everyone",
+      "fact": "If you file nothing by 30 June and the tax office calculates a refund of at least 5 euros from the data it has, it pays it automatically (antragslose Arbeitnehmerveranlagung). You can still file yourself within five years to claim more expenses.",
+      "action": "Check FinanzOnline: if extra expenses apply, file the return yourself.",
+      "sources": [
+        "https://www.oesterreich.gv.at/de/themen/arbeit_beruf_und_pension/arbeitnehmerveranlagung/Seite.340002.html"
+      ],
+      "valid_for": "ongoing",
+      "checked_on": "2026-12-18",
+      "confidence": "high"
+    },
+    {
+      "id": "tax_appeal_one_month",
+      "topic": "tax",
+      "applies_to": "everyone",
+      "fact": "Against a decision of the tax office (Bescheid of the Finanzamt) the appeal (Beschwerde) period is one month from delivery (§ 245 BAO) – not four weeks as under the AVG. The decision's Rechtsmittelbelehrung states it.",
+      "action": "If you disagree with a tax decision, file the Beschwerde within one month of receiving it.",
+      "sources": [
+        "https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10003940&Paragraf=245"
+      ],
+      "valid_for": "ongoing",
+      "checked_on": "2026-12-18",
+      "confidence": "high"
+    },
+    {
+      "id": "orf_fee_2026",
+      "topic": "orf_fee",
+      "applies_to": "everyone",
+      "fact": "Since 1 January 2024 every household with a main residence pays the ORF-Beitrag, collected by the OBS; for private persons it is 15.30 euros per month, plus a state levy in some federal states.",
+      "action": "Pay the ORF-Beitrag for your main residence monthly, quarterly or yearly.",
+      "numbers": {
+        "eur_month": 15.3
+      },
+      "sources": [
+        "https://www.oesterreich.gv.at/themen/bauen_und_wohnen/umzug/5/Seite.180303.html"
+      ],
+      "valid_for": "2026",
+      "checked_on": "2026-12-18",
+      "confidence": "high"
+    },
+    {
+      "id": "orf_fee_exemption_students",
+      "topic": "orf_fee",
+      "applies_to": "student",
+      "fact": "People who receive Studienbeihilfe (student grant) can apply to be exempt from the ORF-Beitrag; the application goes to the OBS.",
+      "action": "If you get Studienbeihilfe, apply for the exemption at the OBS.",
+      "sources": [
+        "https://www.oesterreich.gv.at/de/themen/hilfe_und_finanzielle_unterstuetzung_erhalten/3/Seite.1693900"
+      ],
+      "valid_for": "ongoing",
+      "checked_on": "2026-12-18",
+      "confidence": "high"
+    },
+    {
+      "id": "university_continuation",
+      "topic": "university",
+      "applies_to": "student",
+      "fact": "Students must report the continuation of their studies every semester by paying the fee: for the winter semester by 31 October, for the summer semester by 31 March. If the payment does not arrive in time, the study is closed.",
+      "consequence": "Without an active enrolment the basis for a student residence permit is gone.",
+      "action": "Pay early in the payment period with the current semester's payment reference.",
+      "sources": [
+        "https://www.oesterreich.gv.at/themen/bildung_und_ausbildung/hochschulen/universitaet/Seite.160400.html",
+        "https://studieren.univie.ac.at/studieren-und-lernen/finanzielles/studien-/oeh-beitrag/einzahlung-meldung-der-fortsetzung"
+      ],
+      "valid_for": "ongoing",
+      "checked_on": "2026-12-18",
+      "confidence": "high"
+    },
+    {
+      "id": "oegk_self_insurance_unpaid",
+      "topic": "health_insurance",
+      "applies_to": "student",
+      "fact": "A voluntary self-insurance with ÖGK can end if contributions for two months are not paid. Without insurance, a non-EU student also loses a requirement for the residence permit.",
+      "action": "Pay ÖGK reminders immediately or contact ÖGK about instalments.",
+      "sources": [
+        "https://www.jusline.at/gesetz/asvg/paragraf/16"
+      ],
+      "valid_for": "ongoing",
+      "checked_on": "2026-12-18",
+      "confidence": "medium"
     }
   ]
 }
