@@ -54,3 +54,5 @@ Für Rückfragen stehe ich Ihnen gerne zur Verfügung.
 Mit freundlichen Grüßen
 Olena Kovalenko
 geb. 14.03.2004
+
+When a new letter arrives, call decode_letter first and use its deadlines, appeal period and consequences as facts. Before drafting any submission to MA 35, call run_preflight; if it is red, tell the person what to fix first.

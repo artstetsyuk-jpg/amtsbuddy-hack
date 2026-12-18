@@ -2,6 +2,8 @@
 
 from agent import booking
 from agent import gmail
+from agent import letter_decoder
+from agent import preflight
 from agent import intake
 from agent import knowledge
 from agent import storage
@@ -238,6 +240,9 @@ TOOLS = [
     },
 ]
 
+TOOLS.append(letter_decoder.TOOL_SCHEMA)
+TOOLS.append(preflight.TOOL_SCHEMA)
+
 
 def get_plan():
     return storage.get_plan()
@@ -362,6 +367,29 @@ def add_step(key):
 
 
 def run_tool(name, args):
+    if name == "decode_letter":
+        args = dict(args or {})
+        args.setdefault("vault_doc_types", [d.get("type") for d in storage.list_documents()])
+        return letter_decoder.run_tool(args)
+    if name == "run_preflight":
+        docs = []
+        for d in storage.list_documents():
+            if d.get("replaced"):
+                continue
+            doc = {
+                **d,
+                "doc_type": d.get("type"),
+                "file": d.get("file_path"),
+                "address_on_doc": d.get("address"),
+            }
+            path = d.get("file_path")
+            if path:
+                extracted = preflight.extract_document_fields(path)
+                for key, value in extracted.items():
+                    if value not in (None, "") and not doc.get(key):
+                        doc[key] = value
+            docs.append(doc)
+        return preflight.run_tool(args, storage.get_profile(), docs)
     args = args or {}
     if name == "get_plan":
         return get_plan()
