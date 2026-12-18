@@ -3,7 +3,11 @@
 from pathlib import Path
 
 from agent import booking
+from agent import config
 from agent import extension_request
+from agent import rent_check
+from agent import scam_check
+from agent import timeline
 from agent import facts
 from agent import submission_pack
 from agent import gmail
@@ -250,6 +254,7 @@ TOOLS.append(preflight.TOOL_SCHEMA)
 TOOLS.append(facts.TOOL_SCHEMA)
 TOOLS.append(submission_pack.TOOL_SCHEMA)
 TOOLS += [extension_request.TOOL_SCHEMA]
+TOOLS += [timeline.TOOL_SCHEMA, rent_check.TOOL_SCHEMA, scam_check.TOOL_SCHEMA]
 
 
 def _iso_date(value):
@@ -259,6 +264,45 @@ def _iso_date(value):
     if isinstance(value, str) and len(value) >= 10:
         return value[:10]
     return None
+
+
+def _vault_docs():
+    return [
+        {**doc, "doc_type": doc.get("type"), "file": doc.get("file_path")}
+        for doc in storage.list_documents()
+        if not doc.get("replaced")
+    ]
+
+
+def _letters_for_timeline():
+    out = []
+    for letter in storage.list_letters():
+        due = _iso_date(letter.get("deadline"))
+        out.append({
+            "authority": letter.get("authority") or letter.get("sender") or "An office",
+            "reference_number": letter.get("reference_number"),
+            "letter_type": "request_documents",
+            "deadlines": [{"due_date": due}] if due else [],
+        })
+    return out
+
+
+def _run_timeline(args):
+    out_path = Path(config.DATA_DIR) / "output" / "amtsbuddy.ics"
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    return timeline.run_tool(args or {}, storage.get_profile(), _vault_docs(),
+                             _letters_for_timeline(), out_path=str(out_path))
+
+
+def _run_rent_check(args):
+    contract_doc = next((d for d in _vault_docs() if d.get("doc_type") == "rental_contract"), None)
+    if not contract_doc or not contract_doc.get("file"):
+        return {"summary_text": "Send me your rental contract first, then I can check it.", "findings": []}
+    try:
+        contract = rent_check.extract_contract(contract_doc["file"])
+    except Exception:
+        return {"summary_text": "I could not read the rental contract. Please send a clearer PDF.", "findings": []}
+    return rent_check.run_tool(args or {}, contract)
 
 
 def get_plan():
@@ -412,6 +456,12 @@ def run_tool(name, args):
     if name == "build_submission_pack":
         docs = [{**d, "doc_type": d.get("type"), "file": d.get("file_path")} for d in storage.list_documents()]
         return submission_pack.run_tool(args, storage.get_profile(), docs)
+    if name == "build_timeline":
+        return _run_timeline(args)
+    if name == "check_rent":
+        return _run_rent_check(args)
+    if name == "check_authenticity":
+        return scam_check.run_tool(args or {})
     if name == "draft_extension_request":
         letters = storage.list_letters()
         if not letters:

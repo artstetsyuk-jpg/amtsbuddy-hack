@@ -4,12 +4,16 @@ from agent import brain
 from agent import config
 from agent import intake
 from agent import letter_decoder
+from agent import scam_check
 from agent import storage
 from agent import submission_pack
 from agent import tools
 
 
 def handle_upload(path, channel="web"):
+    warning = _scam_warning(path)
+    if warning:
+        return warning
     received = intake.receive_file(path)
     if not received.get("ok"):
         return {"reply": received.get("error") or "Could not read that file.", "type": None, "decode": None, "preflight": None, "draft": None, "pack": None}
@@ -125,3 +129,30 @@ def _fallback(received, decode, preflight_result, draft):
     elif status == "red":
         parts.append("No draft was made.")
     return " ".join(parts)
+
+
+def _scam_warning(path):
+    """Stop before anything is saved or drafted if a PDF looks like a fake official letter."""
+    try:
+        read = intake.read_file(path)
+    except Exception:
+        return None
+    text = (read or {}).get("text") or ""
+    if not text.strip():
+        return None
+    check = scam_check.check_authenticity(text)
+    if check.get("verdict") != "likely_scam":
+        return None
+    storage.update_state(last_scam_check=check)
+    lines = [check.get("summary_text") or "This looks like a scam, not a real letter."]
+    lines += [f"• {advice}" for advice in (check.get("advice") or [])]
+    lines.append("I did not save it as a letter, did not draft anything and did not pay anything.")
+    return {
+        "reply": "\n".join(lines),
+        "type": "suspected_scam",
+        "decode": None,
+        "preflight": None,
+        "draft": None,
+        "pack": None,
+        "scam_check": check,
+    }
