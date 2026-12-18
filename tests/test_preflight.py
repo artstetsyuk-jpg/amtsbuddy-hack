@@ -176,3 +176,32 @@ def test_other_language_warns():
     documents[0]["language"] = "other"
     result = _run(documents)
     assert _by_id(result, "language")["status"] == "warn"
+
+
+def test_eu_declaration_ignores_low_balance():
+    result = run_preflight(
+        _profile(citizenship="eu", name="Lukas Schneider"),
+        [_doc("financial_proof", amount_eur=6850, name_on_doc="Lukas Schneider")],
+        "eu_registration",
+        submission_date=SUBMISSION,
+    )
+    check = _by_id(result, "financial_minimum")
+    assert check["id"] == "financial_minimum"
+    assert check["status"] == "ok"
+
+
+def test_meldezettel_does_not_age_out():
+    documents = _complete_documents()
+    for doc in documents:
+        if doc["doc_type"] == "meldezettel":
+            doc["issued_on"] = "2025-09-22"
+    fresh = _run(documents)
+    assert _by_id(fresh, "document_freshness")["status"] == "ok"
+
+    for doc in documents:
+        if doc["doc_type"] == "enrolment_confirmation":
+            doc["issued_on"] = "2025-09-22"
+    stale = _run(documents)
+    enrolment = _by_id(stale, "document_freshness")
+    assert enrolment["status"] == "warn"
+    assert "older confirmations are often rejected – get a fresh one" in enrolment["detail"].lower()

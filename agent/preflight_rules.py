@@ -87,9 +87,10 @@ REQUIRED_DOCS = {
 }
 
 # Freshness window is an operational rule (older letters are often bounced), not a
-# figure quoted from one statute. The source is the authority that receives them.
+# figure quoted from one statute. A Meldebestätigung stays valid while the person
+# lives at that address, so it is not in this list.
 FRESHNESS = {
-    "doc_types": ["meldezettel", "enrolment_confirmation", "financial_proof"],
+    "doc_types": ["enrolment_confirmation", "financial_proof"],
     "months": 3,
     "source_url": _WIEN_STAY,
     "confidence": "check",

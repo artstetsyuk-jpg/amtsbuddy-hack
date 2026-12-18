@@ -634,16 +634,42 @@ def check_identity_consistency(profile, documents):
     )
 
 
-def check_financial_minimum(profile, documents, submission, new_until):
+def check_financial_minimum(profile, documents, procedure, submission, new_until):
     source = FINANCIAL_MINIMUM_2026["source_url"]
     proof = _first(documents, "financial_proof")
+    if procedure == "eu_registration":
+        eu_source = source
+        for item in _required_list("eu_registration"):
+            if item["doc_type"] == "financial_proof":
+                eu_source = item["source_url"]
+        if not proof:
+            return _check(
+                "financial_minimum",
+                "Funds meet the 2026 minimum",
+                "missing",
+                "No declaration of sufficient means in the set.",
+                "Add the declaration of sufficient resources for the Anmeldebescheinigung.",
+                eu_source,
+            )
+        amount = proof.get("amount_eur")
+        detail = "A declaration of sufficient means is enough for the Anmeldebescheinigung."
+        if amount is not None and amount != "":
+            detail += f" The document shows {_fmt_eur(_money(amount))} €, noted only as information."
+        return _check(
+            "financial_minimum",
+            "Funds meet the 2026 minimum",
+            "ok",
+            detail,
+            "No bank-balance check applies. The declaration is enough.",
+            eu_source,
+        )
     if not proof:
         return _check(
             "financial_minimum",
             "Funds meet the 2026 minimum",
             "missing",
             "No financial proof in the set.",
-            "Add a bank balance or, for EU registration, the declaration of sufficient resources.",
+            "Add a bank balance that covers the student minimum.",
             source,
         )
     born = parse_date(profile.get("date_of_birth"))
@@ -778,7 +804,7 @@ def check_document_freshness(documents, submission):
             "document_freshness",
             "Recent confirmations",
             "ok",
-            "No meldezettel, enrolment confirmation or financial proof to date-check.",
+            "No enrolment confirmation or financial proof to date-check.",
             "Add those documents when you have them; they should be under 3 months old.",
             source,
             confidence,
@@ -789,7 +815,7 @@ def check_document_freshness(documents, submission):
             "Recent confirmations",
             "warn",
             "Older confirmations are often rejected – get a fresh one. " + "; ".join(notes) + ".",
-            "Get a new Meldebestätigung, Studienbestätigung and bank proof issued within the last 3 months.",
+            "Get a new Studienbestätigung and bank proof issued within the last 3 months.",
             source,
             confidence,
         )
@@ -879,7 +905,7 @@ def run_preflight(profile, documents, procedure, submission_date=None, new_permi
         check_rental_coverage(documents, procedure, submission, new_until),
         check_address_consistency(profile, documents, procedure),
         check_identity_consistency(profile, documents),
-        check_financial_minimum(profile, documents, submission, new_until),
+        check_financial_minimum(profile, documents, procedure, submission, new_until),
         check_study_success(documents, procedure),
         check_document_freshness(documents, submission),
         check_language(documents),
