@@ -111,9 +111,10 @@ def test_image_is_sent_as_an_image():
             stored = intake.receive_file(png)
         finally:
             brain.llm_call = original
-        assert called == {}
+        assert called["tools"] is None
+        assert called["url"].startswith("data:image/png;base64,")
         assert read["kind"] == "image"
-        assert read["text"] == ""
+        assert read["text"] == "photo"
         assert stored["type"] == "photo"
         assert intake.image_type("scan.png", "Reisepass Nr. FX000001") == "photo"
     finally:
@@ -156,7 +157,7 @@ def test_photo_never_replaces_a_passport():
             stored = intake.receive_file(jpg)
         finally:
             brain.llm_call = original
-        assert calls["n"] == 0
+        assert calls["n"] == 1
         assert stored["type"] == "photo"
         active = [doc for doc in storage.list_documents() if not doc.get("replaced")]
         assert any(doc.get("type") == "passport" for doc in active)

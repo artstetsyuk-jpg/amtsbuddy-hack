@@ -284,7 +284,7 @@ def test_closing_lines_for_saved_draft_and_red_preflight():
         finally:
             brain.llm_call = original_llm
             brain.tools.run_tool = original_tool
-        assert already["reply"].count(brain.DRAFT_IN_GMAIL) == 1
+        assert brain.DRAFT_IN_GMAIL not in already["reply"]
 
         red = {
             "status": "red",
@@ -320,6 +320,54 @@ def test_closing_lines_for_saved_draft_and_red_preflight():
         _restore(folder, previous)
 
 
+def test_booking_error_does_not_claim_an_empty_calendar():
+    folder, previous = _use_temp_data()
+    try:
+        original_llm, original_tool = _scripted_agent(
+            [
+                {
+                    "tool_calls": [{
+                        "id": "call_slots",
+                        "type": "function",
+                        "function": {"name": "find_appointment", "arguments": "{}"},
+                    }],
+                },
+                {"content": "No free slots found at any station.", "tool_calls": None},
+            ],
+            {"find_appointment": {"ok": False, "reply": "could not find the state dropdown"}},
+        )
+        try:
+            failed = brain.run_agent(user_message="Find me an ID Austria appointment")
+        finally:
+            brain.llm_call = original_llm
+            brain.tools.run_tool = original_tool
+        assert failed["reply"] == brain.BOOKING_UNREAD
+        assert "no free slots" not in failed["reply"].lower()
+
+        original_llm, original_tool = _scripted_agent(
+            [
+                {
+                    "tool_calls": [{
+                        "id": "call_slots",
+                        "type": "function",
+                        "function": {"name": "find_appointment", "arguments": "{}"},
+                    }],
+                },
+                {"content": "No free slots in the next weeks.", "tool_calls": None},
+            ],
+            {"find_appointment": {"ok": True, "slots": []}},
+        )
+        try:
+            empty = brain.run_agent(user_message="Find me an ID Austria appointment")
+        finally:
+            brain.llm_call = original_llm
+            brain.tools.run_tool = original_tool
+        assert "No free slots" in empty["reply"]
+        assert brain.BOOKING_UNREAD not in empty["reply"]
+    finally:
+        _restore(folder, previous)
+
+
 if __name__ == "__main__":
     test_system_prompt_is_the_file()
     test_context_keeps_only_emails_written_in_the_letter()
@@ -328,4 +376,5 @@ if __name__ == "__main__":
     test_llm_call_retries_then_raises()
     test_prepared_booking_cannot_be_called_booked()
     test_closing_lines_for_saved_draft_and_red_preflight()
+    test_booking_error_does_not_claim_an_empty_calendar()
     print("OK: fake llm_call, tool then text, duplicate blocked, retries, no network")

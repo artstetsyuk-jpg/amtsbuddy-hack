@@ -35,7 +35,7 @@ def test_failed_explanation_is_replaced_and_calls_the_model_once():
         assert "did not answer" not in reply
         assert "busy" not in reply
         assert "everything done so far is saved" not in reply
-        assert "pre-flight" in reply
+        assert "pre-flight" not in reply
 
         again = Path(folder.name) / "again.txt"
         again.write_text("another note", encoding="utf-8")

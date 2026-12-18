@@ -1,6 +1,7 @@
 """Agent loop. Talks to an OpenAI-compatible chat API and runs tools."""
 
 import json
+import re
 import time
 
 import requests
@@ -14,6 +15,8 @@ RETRY_STATUSES = (429, 500, 503)
 RETRY_WAITS = (5, 15)
 NOT_BOOKED_YET = "👉 Not booked yet – press ✅ Book it"
 DRAFT_IN_GMAIL = "The draft is in Gmail. Review it and send it yourself."
+BOOKING_UNREAD = "I couldn't read the booking page right now. You can check citizen.bmi.gv.at yourself."
+_NO_SLOTS = re.compile(r"no free slots|no free weekday|no slots|aren't any slots|no appointments", re.I)
 
 
 class AIBusy(Exception):
@@ -155,7 +158,35 @@ def _preflight_fixes(result):
             lines.append("- Missing: " + ", ".join(str(item) for item in missing))
     if not lines:
         return ""
-    return "Pre-flight is red. Fix these first:\n" + "\n".join(lines)
+    return "Fix these first:\n" + "\n".join(lines)
+
+
+def _problem_items(result):
+    items = result.get("blocking") or [
+        item for item in (result.get("checks") or [])
+        if item.get("status") in ("fail", "missing", "red")
+    ]
+    return [item for item in items if isinstance(item, dict)]
+
+
+def _reply_names_problem(reply, result):
+    """True when the reply already states the failed check, so we do not repeat it."""
+    text = (reply or "").lower()
+    compact = text.replace(" ", "").replace(",", "").replace(".", "")
+    for item in _problem_items(result):
+        for key in ("title", "detail", "fix"):
+            piece = (item.get(key) or "").strip().lower()
+            if len(piece) > 12 and piece in text:
+                return True
+        for number in re.findall(r"\d[\d\s.,]*\d", (item.get("detail") or "") + " " + (item.get("fix") or "")):
+            digits = re.sub(r"\D", "", number)
+            if len(digits) >= 4 and digits in compact:
+                return True
+    return False
+
+
+def _hide_check_word(reply):
+    return re.sub(r"\bpre-?\s*flight\b", "document check", reply or "", flags=re.I)
 
 
 def _close_reply(reply, turn):
@@ -171,13 +202,48 @@ def _close_reply(reply, turn):
             made = True
         if name == "run_preflight" and isinstance(result, dict) and result.get("status") == "red":
             red = result
-    if saved and DRAFT_IN_GMAIL not in reply:
-        reply = (reply.rstrip() + "\n" + DRAFT_IN_GMAIL).strip()
-    if red and not made:
+    reply = _one_gmail_line(reply, saved)
+    if red and not made and not _reply_names_problem(reply, red):
         fixes = _preflight_fixes(red)
         if fixes and fixes not in reply:
             reply = (reply.rstrip() + "\n" + fixes).strip()
-    return reply
+    return _hide_check_word(reply)
+
+
+def _one_gmail_line(reply, saved):
+    """Say the draft is in Gmail once, and only when it was saved."""
+    kept = []
+    seen = False
+    for line in (reply or "").splitlines():
+        if "the draft is in gmail" in line.lower():
+            if saved and not seen:
+                kept.append(DRAFT_IN_GMAIL)
+                seen = True
+            continue
+        kept.append(line)
+    if saved and not seen:
+        kept.append(DRAFT_IN_GMAIL)
+    return "\n".join(kept).strip()
+
+
+def _honest_booking(reply, turn):
+    """A booking error is not an empty calendar."""
+    errored = False
+    empty_list = False
+    for name, result in turn:
+        if name != "find_appointment" or not isinstance(result, dict):
+            continue
+        slots = result.get("slots")
+        if result.get("ok") and isinstance(slots, list) and len(slots) == 0:
+            empty_list = True
+        if result.get("ok") is False or result.get("error"):
+            errored = True
+    if errored:
+        return BOOKING_UNREAD
+    if empty_list or not reply:
+        return reply
+    kept = [line for line in reply.splitlines() if not _NO_SLOTS.search(line)]
+    return "\n".join(kept).strip()
 
 
 def _guard_reply(reply):
@@ -263,7 +329,10 @@ def run_agent(user_message=None, event=None, channel="web", max_steps=8, prior_t
                     result = {"message": "already done, do something else"}
                     blocked = True
                 else:
-                    result = tools.run_tool(name, args)
+                    try:
+                        result = tools.run_tool(name, args)
+                    except Exception as exc:
+                        result = {"ok": False, "error": str(exc).splitlines()[0]}
                     seen[signature] = _fingerprint()
                     blocked = False
             if not blocked:
@@ -288,6 +357,7 @@ def run_agent(user_message=None, event=None, channel="web", max_steps=8, prior_t
 
     reply = _close_reply(reply, turn)
     reply = _guard_reply(reply)
+    reply = _honest_booking(reply, turn)
     if user_message:
         storage.append_message({
             "role": "user",
