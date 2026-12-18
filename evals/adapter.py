@@ -469,12 +469,19 @@ def _seed_documents(storage, persona, profile, vault):
     street = profile.get("address_street") or ""
     zip_code = str(profile.get("address_zip") or "")
     address = f"{street}, {zip_code} Wien".strip(", ")
-    for doc_type in vault:
-        path = _find_doc(persona, doc_type)
+    for item in vault:
+        if "/" in item or item.endswith((".pdf", ".jpg", ".png")):
+            path = PERSONA_DIRS[persona] / item
+            doc_type = Path(item).stem
+            if doc_type == "passport_photo":
+                doc_type = "photo"
+        else:
+            doc_type = item
+            path = _find_doc(persona, doc_type)
         storage.add_document(
             doc_type,
             doc_type,
-            str(path) if path else "",
+            str(path) if path and Path(path).is_file() else "",
             valid_until=VALID_UNTIL,
             address=address if doc_type == "meldezettel" else None,
         )

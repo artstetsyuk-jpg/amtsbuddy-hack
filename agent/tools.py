@@ -433,9 +433,16 @@ def run_tool(name, args):
     if name == "receive_file":
         return intake.receive_file(args.get("path"))
     if name == "draft_email":
+        step_id = args.get("step_id") or None
+        letter_id = args.get("letter_id") or None
+        if not step_id and not letter_id:
+            letters = storage.list_letters()
+            if not letters:
+                return {"ok": False, "error": "No letter to draft from."}
+            letter_id = letters[-1].get("id")
         return gmail.draft_email(
-            step_id=args.get("step_id"),
-            letter_id=args.get("letter_id"),
+            step_id=step_id,
+            letter_id=letter_id,
             purpose=args.get("purpose") or "",
         )
     if name == "save_gmail_draft":

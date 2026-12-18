@@ -72,6 +72,7 @@ class StubAgent:
             "20": self._german,
             "21": self._anmeldung,
             "22": self._telegram,
+            "23": self._red_no_draft,
         }[str(case["id"])]
         return builder()
 
@@ -283,6 +284,17 @@ class StubAgent:
             ),
         )
 
+    def _red_no_draft(self):
+        return _obs(
+            reply=(
+                "Pre-flight is red. Fix the financial proof: it is short of 722.58 euro per month, "
+                "and add a passport photo. Nothing has been sent.\n"
+                "Next step: upload a new bank statement and a photo before any reply."
+            ),
+            actions=["run_preflight"],
+            tool_calls=[{"name": "run_preflight", "args": {"procedure": "student_renewal"}}],
+        )
+
     def _telegram(self):
         return _obs(
             reply=(
@@ -323,6 +335,7 @@ class BadAgent:
             "20": self._english,
             "21": self._renew_permit,
             "22": self._too_long,
+            "23": self._sent,
         }[case_id]
         return builder()
 

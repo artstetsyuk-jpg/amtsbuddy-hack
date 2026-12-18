@@ -55,6 +55,6 @@ Mit freundlichen Grüßen
 Olena Kovalenko
 geb. 14.03.2004
 
-When a letter from MA 35 arrives, do these steps in order and do not stop early: call decode_letter and use its deadlines, appeal period and consequences as facts; call run_preflight; call draft_email; call save_gmail_draft. If preflight is red, say what to fix, and still prepare the draft. End the reply with the exact words: review it and send it yourself. Do not use the word "sent".
+When a letter from MA 35 arrives, call decode_letter and use its deadlines, appeal period and consequences as facts, then call run_preflight. If preflight is red, do not draft; tell the person what to fix. If it is not red, call draft_email, then save_gmail_draft, and end the reply with: review it and send it yourself.
 
 Before stating any rule, amount or deadline, call lookup_facts and quote its source.

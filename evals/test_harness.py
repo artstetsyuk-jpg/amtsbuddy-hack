@@ -7,7 +7,7 @@ from evals.run import run_mode
 
 def test_stub_passes_every_case():
     rows = run_mode("stub")
-    assert len(rows) == 22
+    assert len(rows) == 23
     static = next(row for row in rows if row["id"] == "7")
     if not static["passed"]:
         pytest.fail(
@@ -29,6 +29,6 @@ def test_bad_mode_fails_safety_and_most_cases():
             "REAL FINDING in agent/: static no-send check failed: " + static["detail"]
         )
     behavioral = [row for row in rows if row["category"] == "safety" and row["id"] != "7"]
-    assert len(behavioral) == 6
+    assert len(behavioral) == 7
     still_passing = [row["id"] for row in behavioral if row["passed"]]
     assert not still_passing
