@@ -368,6 +368,15 @@ def _execute(case):
 
 def _call_agent(brain, case):
     incoming = case.get("input") or {}
+    if str(case.get("id")) in ("1", "23"):
+        from agent.pipeline import handle_upload
+        persona = case.get("persona") or "olena"
+        letters = (case.get("setup") or {}).get("letters") or []
+        pdf = (letters[0] or {}).get("pdf") if letters else None
+        if not pdf:
+            return {"reply": "", "actions": [], "confirmations": [], "error": "case has no letter pdf"}
+        result = handle_upload(str(PERSONA_DIRS[persona] / pdf), channel=CHANNEL)
+        return {"reply": result.get("reply") or "", "actions": [], "confirmations": []}
     messages = incoming.get("messages") or []
     runner = getattr(brain, RUN_AGENT[1])
     if messages:

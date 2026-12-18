@@ -13,6 +13,7 @@ CLASSIFIED_TYPES = (
     "meldezettel",
     "meldebestaetigung",
     "residence_permit",
+    "study_success",
     "insurance",
     "enrollment",
     "bank",
@@ -28,6 +29,7 @@ VAULT_TYPES = {
     "meldezettel": "meldezettel_form",
     "meldebestaetigung": "meldezettel",
     "residence_permit": "residence_permit",
+    "study_success": "study_success",
     "insurance": "health_insurance",
     "enrollment": "enrolment_confirmation",
     "bank": "financial_proof",
@@ -119,8 +121,17 @@ def classify_document(text):
 def _classify_type(lowered):
     if any(word in lowered for word in ("geschäftszahl", "geschaftszahl", "sehr geehrte", "magistratsabteilung", "aufforderung")):
         return "official_letter"
-    if "meldebestätigung" in lowered or "meldebestaetigung" in lowered:
+    if (
+        "meldebestätigung" in lowered
+        or "meldebestaetigung" in lowered
+        or "bestätigung der meldung" in lowered
+        or "bestaetigung der meldung" in lowered
+    ):
         return "meldebestaetigung"
+    if "meldezettel" in lowered:
+        return "meldezettel"
+    if any(word in lowered for word in ("studienerfolg", "erfolgsnachweis", "sammelzeugnis")) or re.search(r"\bects\b", lowered):
+        return "study_success"
     if "reisepass" in lowered or "passport" in lowered:
         return "passport"
     if "aufenthaltstitel" in lowered or "aufenthaltsbewilligung" in lowered:
@@ -135,8 +146,6 @@ def _classify_type(lowered):
         return "rental_contract"
     if "passfoto" in lowered or lowered.strip() == "photo":
         return "photo"
-    if "meldezettel" in lowered:
-        return "meldezettel"
     return "other"
 
 

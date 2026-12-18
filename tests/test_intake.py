@@ -120,7 +120,36 @@ def test_image_is_sent_as_an_image():
         _restore(folder, previous)
 
 
+def _expected_type(path):
+    stem = path.stem.lower()
+    if stem.startswith("letter"):
+        return "official_letter"
+    return {
+        "meldezettel_form": "meldezettel",
+        "meldezettel": "meldebestaetigung",
+        "health_insurance": "insurance",
+        "enrolment_confirmation": "enrollment",
+        "study_success": "study_success",
+        "financial_proof": "bank",
+        "rental_contract": "rental_contract",
+        "residence_permit": "residence_permit",
+        "passport": "passport",
+    }[stem]
+
+
+def test_every_demo_pdf_matches_its_file_name():
+    root = Path("demo_people")
+    pdfs = sorted(root.rglob("*.pdf"))
+    assert pdfs
+    for path in pdfs:
+        read = intake.read_file(path)
+        assert read["ok"], path
+        found = intake.classify_document(read["text"])["type"]
+        assert found == _expected_type(path), f"{path}: {found}"
+
+
 if __name__ == "__main__":
     test_olena_ma35_letter_links_to_renewal()
     test_image_is_sent_as_an_image()
+    test_every_demo_pdf_matches_its_file_name()
     print("OK: MA 35 letter linked once, no invented email")
