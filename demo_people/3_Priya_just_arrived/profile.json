@@ -1,0 +1,20 @@
+{
+  "first_name": "Priya",
+  "last_name": "Sharma",
+  "date_of_birth": "21.11.2002",
+  "place_of_birth": "Pune",
+  "nationality": "India",
+  "passport_number": "Z0000003",
+  "address_street": "Alser Straße 25/14",
+  "address_zip": "1090",
+  "email": "priya.sharma.demo@example.com",
+  "phone": "+43 660 0000003",
+  "university": "Wirtschaftsuniversität Wien",
+  "student_id": "12600003",
+  "study_programme": "Master Finance",
+  "citizenship": "non_eu",
+  "move_in": "15.12.2026",
+  "permit_valid_until": "30.09.2027",
+  "already_done": [],
+  "busy_times": "Mon-Fri 9-12 German course"
+}

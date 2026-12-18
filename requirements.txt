@@ -1,0 +1,7 @@
+streamlit
+requests
+python-dotenv
+pypdf
+pillow
+pypdfium2
+fpdf2

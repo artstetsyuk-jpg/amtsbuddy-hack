@@ -1,0 +1,22 @@
+{
+  "first_name": "Lukas",
+  "last_name": "Schneider",
+  "date_of_birth": "02.07.2005",
+  "place_of_birth": "Köln",
+  "nationality": "Germany",
+  "passport_number": "C0000002X",
+  "address_street": "Wiedner Hauptstraße 40/8",
+  "address_zip": "1040",
+  "email": "lukas.schneider.demo@example.com",
+  "phone": "+43 660 0000002",
+  "university": "Technische Universität Wien",
+  "student_id": "12500002",
+  "study_programme": "Bachelor Informatik",
+  "citizenship": "eu",
+  "move_in": "01.10.2026",
+  "permit_valid_until": "",
+  "already_done": [
+    "meldezettel"
+  ],
+  "busy_times": "Tue + Thu 8-12 lectures"
+}

@@ -1,0 +1,22 @@
+{
+  "first_name": "Olena",
+  "last_name": "Kovalenko",
+  "date_of_birth": "14.03.2004",
+  "place_of_birth": "Kharkiv",
+  "nationality": "Ukraine",
+  "passport_number": "FX000001",
+  "address_street": "Seestadtstraße 27/3/12",
+  "address_zip": "1220",
+  "email": "olena.kovalenko.demo@example.com",
+  "phone": "+43 660 0000001",
+  "university": "Universität Wien",
+  "student_id": "12345678",
+  "study_programme": "Bachelor Data Science",
+  "citizenship": "non_eu",
+  "move_in": "20.09.2025",
+  "permit_valid_until": "15.03.2027",
+  "already_done": [
+    "meldezettel"
+  ],
+  "busy_times": "Mon + Wed 10-14 lectures, Fri 9-13 tutorial"
+}
