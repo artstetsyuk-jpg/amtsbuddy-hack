@@ -80,17 +80,22 @@ def test_fixture_picks_earliest_and_does_not_book():
         assert result["book_clicked"] is False
         assert result["highlighted"] is True
         assert result["slots"][0] == {
+            "date": "18.05.2027",
+            "time": "11:45",
+            "station": "Floridsdorf",
+        }
+        assert len(result["slots"]) == 3
+        assert result["slots"][1] == {
             "date": "25.05.2027",
             "time": "08:15",
             "station": "Floridsdorf",
         }
-        assert len(result["slots"]) == 3
-        assert result["slots"][1]["time"] == "10:00"
+        assert result["slots"][2]["time"] == "08:30"
         assert "press 'Book appointment' yourself" in result["reply"]
         step = next(item for item in storage.get_plan()["steps"] if item["id"] == "id_austria")
         assert step["title"] == "ID Austria registration"
         assert step["status"] == "slot_found"
-        assert step["earliest"]["time"] == "08:15"
+        assert step["earliest"]["time"] == "11:45"
         source = Path(booking.__file__).read_text(encoding="utf-8")
         assert source.count(".click(") == 1
     finally:

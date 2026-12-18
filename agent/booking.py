@@ -67,7 +67,14 @@ def _run(profile, station, url, headless, keep_open):
         if show.count() != 1:
             return _layout(page, "the Show available appointments button")
         safe_click(show)
-        slots = _read_slots(page, station)
+        try:
+            page.wait_for_function(
+                r"() => /\d{2}\.\d{2}\.\d{4}\s+\d{2}:\d{2}/.test(document.body.innerText)",
+                timeout=8000,
+            )
+        except Exception:
+            return _layout(page, "the list of appointments")
+        slots = _earliest_page(page, station)
         if not slots:
             return _layout(page, "the list of appointments")
         earliest = slots[:3]
@@ -93,62 +100,166 @@ def _run(profile, station, url, headless, keep_open):
 
 
 def _fill_form(page, profile, station):
-    if not _select_label(page, "State", "Wien"):
-        return _layout(page, "the State field")
-    if not _select_label(page, "Topic", "ID Austria – Registration"):
-        return _layout(page, "the Topic field")
-    if not _select_containing(page, "Location", station):
-        return _layout(page, f"the Location field for {station}")
-    if not _select_label(page, "Number of people", "1"):
+    if not _choose_state(page):
+        return _layout(page, "the state dropdown")
+    if not _choose_topic(page):
+        return _layout(page, "the topic search")
+    if not _choose_station(page, station):
+        return _layout(page, f"the location field for {station}")
+    if not _choose_people(page):
         return _layout(page, "the number of people")
-    required = {
-        "Last name": profile.get("last_name"),
-        "First name": profile.get("first_name"),
-        "Date of birth": profile.get("date_of_birth"),
-        "Phone": profile.get("phone"),
-    }
-    for label, value in required.items():
-        field = page.get_by_label(label)
-        if field.count() != 1 or not value:
-            return _layout(page, f"the {label} field")
-        field.fill(str(value))
-    _fill_optional(page, "Email", profile.get("email"))
-    address = ", ".join(
-        part for part in (profile.get("address_street"), profile.get("address_zip")) if part
+    required = (
+        ("nachname", "Last name", profile.get("last_name")),
+        ("vorname", "First name", profile.get("first_name")),
+        ("geburtsdatum", "date of birth", profile.get("date_of_birth")),
+        ("telefonnummer", "phone", profile.get("phone")),
     )
-    _fill_optional(page, "Address", address)
+    for prefix, label, value in required:
+        if not _fill_id(page, prefix, value):
+            return _layout(page, f"the {label} field")
+    _fill_id(page, "email", profile.get("email"))
+    show = page.get_by_role("button", name="Show available appointments")
+    if show.count() != 1:
+        return _layout(page, "the Show available appointments button")
+    try:
+        page.wait_for_function(
+            """() => {
+              const button = [...document.querySelectorAll('button')]
+                .find(el => (el.innerText || '').trim() === 'Show available appointments');
+              return button && !button.disabled;
+            }""",
+            timeout=4000,
+        )
+    except Exception:
+        return _layout(page, "the Show available appointments button")
     return None
 
 
-def _select_label(page, label, option):
-    field = page.get_by_label(label)
-    if field.count() != 1:
-        return False
+def _choose_state(page):
+    selects = page.locator("select")
+    for index in range(selects.count()):
+        field = selects.nth(index)
+        if not field.is_visible():
+            continue
+        options = [text.strip() for text in field.locator("option").all_inner_texts()]
+        if "Wien" in options:
+            field.select_option(label="Wien")
+            return True
+    return False
+
+
+def _choose_topic(page):
+    box = page.locator("input[type='text']:visible")
     try:
-        field.select_option(label=option)
+        box.first.wait_for(state="visible", timeout=4000)
     except Exception:
         return False
+    box.first.fill("ID Austria")
+    hit = page.get_by_text("ID Austria – Registration", exact=True)
+    try:
+        hit.wait_for(state="visible", timeout=4000)
+    except Exception:
+        return False
+    if hit.count() != 1:
+        return False
+    safe_click(hit)
     return True
 
 
-def _select_containing(page, label, station):
-    field = page.get_by_label(label)
-    if field.count() != 1:
+def _choose_station(page, station):
+    try:
+        page.wait_for_function(
+            """(station) => [...document.querySelectorAll('select')].some(select =>
+              select.offsetParent && [...select.options].some(option => option.text.includes(station))
+            )""",
+            arg=station,
+            timeout=4000,
+        )
+    except Exception:
         return False
-    options = field.locator("option").all_inner_texts()
-    matches = [text for text in options if station in text]
-    if len(matches) != 1:
+    chosen = None
+    label = None
+    selects = page.locator("select")
+    for index in range(selects.count()):
+        field = selects.nth(index)
+        if not field.is_visible():
+            continue
+        options = [text.strip() for text in field.locator("option").all_inner_texts()]
+        hits = [text for text in options if station in text]
+        if len(hits) > 1:
+            return False
+        if len(hits) == 1:
+            if chosen is not None:
+                return False
+            chosen = field
+            label = hits[0]
+    if chosen is None:
         return False
-    field.select_option(label=matches[0])
+    chosen.select_option(label=label)
     return True
 
 
-def _fill_optional(page, label, value):
+def _choose_people(page):
+    try:
+        page.wait_for_function(
+            """() => [...document.querySelectorAll('select')].some(select => {
+              if (!select.offsetParent) return false;
+              const options = [...select.options].map(option => option.text.trim());
+              return options.includes('1') && options.includes('2');
+            })""",
+            timeout=4000,
+        )
+    except Exception:
+        return False
+    selects = page.locator("select")
+    for index in range(selects.count()):
+        field = selects.nth(index)
+        if not field.is_visible():
+            continue
+        options = [text.strip() for text in field.locator("option").all_inner_texts()]
+        if "1" in options and "2" in options and "Wien" not in options:
+            field.select_option(label="1")
+            return True
+    return False
+
+
+def _fill_id(page, prefix, value):
     if not value:
-        return
-    field = page.get_by_label(label)
-    if field.count() == 1:
-        field.fill(str(value))
+        return False
+    fields = page.locator(f"input[id^='{prefix}']:not([aria-hidden='true'])")
+    try:
+        fields.first.wait_for(state="visible", timeout=4000)
+    except Exception:
+        return False
+    visible = []
+    for index in range(fields.count()):
+        field = fields.nth(index)
+        if field.is_visible():
+            visible.append(field)
+    if len(visible) != 1:
+        return False
+    visible[0].fill(str(value))
+    return True
+
+
+def _slot_key(slot):
+    return datetime.strptime(slot["date"] + " " + slot["time"], "%d.%m.%Y %H:%M")
+
+
+def _earliest_page(page, station):
+    slots = _read_slots(page, station)
+    for _ in range(24):
+        previous = page.get_by_role("button", name="Show previous dates")
+        if previous.count() != 1 or not previous.is_enabled() or not slots:
+            break
+        before = _slot_key(slots[0])
+        safe_click(previous)
+        page.wait_for_timeout(300)
+        updated = _read_slots(page, station)
+        if not updated or _slot_key(updated[0]) >= before:
+            break
+        slots = updated
+    return slots
 
 
 def _read_slots(page, station):
