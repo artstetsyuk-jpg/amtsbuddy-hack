@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from agent import booking
+from agent import extension_request
 from agent import facts
 from agent import submission_pack
 from agent import gmail
@@ -248,6 +249,16 @@ TOOLS.append(letter_decoder.TOOL_SCHEMA)
 TOOLS.append(preflight.TOOL_SCHEMA)
 TOOLS.append(facts.TOOL_SCHEMA)
 TOOLS.append(submission_pack.TOOL_SCHEMA)
+TOOLS += [extension_request.TOOL_SCHEMA]
+
+
+def _iso_date(value):
+    parsed = knowledge.parse_date(value)
+    if parsed:
+        return parsed.isoformat()
+    if isinstance(value, str) and len(value) >= 10:
+        return value[:10]
+    return None
 
 
 def get_plan():
@@ -401,6 +412,30 @@ def run_tool(name, args):
     if name == "build_submission_pack":
         docs = [{**d, "doc_type": d.get("type"), "file": d.get("file_path")} for d in storage.list_documents()]
         return submission_pack.run_tool(args, storage.get_profile(), docs)
+    if name == "draft_extension_request":
+        letters = storage.list_letters()
+        if not letters:
+            return {"status": "not_possible", "summary_en": "No letter to answer yet."}
+        letter = letters[-1]
+        deadline = _iso_date(letter.get("deadline"))
+        mapped = {
+            "authority": letter.get("authority") or letter.get("sender") or "",
+            "reference_number": letter.get("reference_number"),
+            "letter_date": _iso_date(letter.get("letter_date") or letter.get("date")),
+            "deadline": deadline,
+            "letter_type": "request_documents",
+            "deadlines": [{"due_date": deadline}],
+        }
+        vault_doc_types = [
+            doc.get("type") for doc in storage.list_documents() if not doc.get("replaced")
+        ]
+        return extension_request.run_tool(
+            args,
+            storage.get_profile(),
+            mapped,
+            vault_doc_types,
+            letter.get("required_documents") or [],
+        )
     args = args or {}
     if name == "get_plan":
         return get_plan()
@@ -451,6 +486,7 @@ def run_tool(name, args):
             step_id=step_id,
             letter_id=letter_id,
             purpose=args.get("purpose") or "",
+            extra_files=args.get("extra_files"),
         )
     if name == "save_gmail_draft":
         return gmail.save_gmail_draft(args)

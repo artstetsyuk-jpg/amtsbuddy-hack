@@ -27,7 +27,6 @@ def handle_upload(path, channel="web"):
     draft = None
     pack = None
     if _can_draft(preflight_result) and storage.list_letters():
-        draft = tools.run_tool("draft_email", {"purpose": "Nachreichung von Unterlagen"})
         letters = storage.list_letters()
         letter = letters[-1] if letters else {}
         pack = submission_pack.build_submission_pack(
@@ -40,6 +39,11 @@ def handle_upload(path, channel="web"):
             preflight_result=preflight_result,
             out_dir=str(config.OUTPUT_DIR),
         )
+        extra = [pack["pdf_path"]] if pack and pack.get("pdf_path") else []
+        draft = tools.run_tool("draft_email", {
+            "purpose": "Nachreichung von Unterlagen",
+            "extra_files": extra,
+        })
 
     storage.update_state(
         last_upload=received,

@@ -1,5 +1,8 @@
 """ID Austria booking prep against a local page. No network."""
 
+import pytest
+pytest.importorskip("playwright")
+
 import sys
 import tempfile
 from pathlib import Path

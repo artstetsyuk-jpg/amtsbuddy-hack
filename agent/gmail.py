@@ -11,7 +11,7 @@ from agent import storage
 DRAFTS_FOLDER = "[Gmail]/Drafts"
 
 
-def draft_email(step_id=None, letter_id=None, purpose=""):
+def draft_email(step_id=None, letter_id=None, purpose="", extra_files=None):
     letter, step = _resolve(step_id, letter_id)
     if letter is None and step is None:
         return {"ok": False, "error": "No step or letter to draft from."}
@@ -20,6 +20,15 @@ def draft_email(step_id=None, letter_id=None, purpose=""):
     reference = (letter or {}).get("reference_number") or ""
     subject = _subject(reference, name, purpose)
     attached, missing = _attachments(letter, step)
+    for extra in extra_files or []:
+        path = Path(extra)
+        if path.is_file():
+            attached.append({
+                "type": "submission_pack",
+                "label": path.name,
+                "english": "submission pack",
+                "file_path": str(path),
+            })
     body = _german_body(letter, name, dob, address, reference, purpose, attached)
     recipient = _recipient(letter, step)
     page = _office_page(step)
