@@ -158,7 +158,35 @@ def _preflight_fixes(result):
             lines.append("- Missing: " + ", ".join(str(item) for item in missing))
     if not lines:
         return ""
-    return "Pre-flight is red. Fix these first:\n" + "\n".join(lines)
+    return "Fix these first:\n" + "\n".join(lines)
+
+
+def _problem_items(result):
+    items = result.get("blocking") or [
+        item for item in (result.get("checks") or [])
+        if item.get("status") in ("fail", "missing", "red")
+    ]
+    return [item for item in items if isinstance(item, dict)]
+
+
+def _reply_names_problem(reply, result):
+    """True when the reply already states the failed check, so we do not repeat it."""
+    text = (reply or "").lower()
+    compact = text.replace(" ", "").replace(",", "").replace(".", "")
+    for item in _problem_items(result):
+        for key in ("title", "detail", "fix"):
+            piece = (item.get(key) or "").strip().lower()
+            if len(piece) > 12 and piece in text:
+                return True
+        for number in re.findall(r"\d[\d\s.,]*\d", (item.get("detail") or "") + " " + (item.get("fix") or "")):
+            digits = re.sub(r"\D", "", number)
+            if len(digits) >= 4 and digits in compact:
+                return True
+    return False
+
+
+def _hide_check_word(reply):
+    return re.sub(r"\bpre-?\s*flight\b", "document check", reply or "", flags=re.I)
 
 
 def _close_reply(reply, turn):
@@ -176,11 +204,11 @@ def _close_reply(reply, turn):
             red = result
     if saved and DRAFT_IN_GMAIL not in reply:
         reply = (reply.rstrip() + "\n" + DRAFT_IN_GMAIL).strip()
-    if red and not made:
+    if red and not made and not _reply_names_problem(reply, red):
         fixes = _preflight_fixes(red)
         if fixes and fixes not in reply:
             reply = (reply.rstrip() + "\n" + fixes).strip()
-    return reply
+    return _hide_check_word(reply)
 
 
 def _honest_booking(reply, turn):

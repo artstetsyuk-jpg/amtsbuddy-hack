@@ -538,16 +538,34 @@ def _decorate(payload):
         vault = _active_vault()
         profile = payload.get("profile") or {}
         steps = payload.get("steps") or []
+        raw_letters = list(payload.get("letters") or [])
         payload["letters"] = [
             _present_letter(letter, vault, today, steps, profile)
-            for letter in (payload.get("letters") or [])
+            for letter in raw_letters
         ]
-        payload["preflight"] = _stored_preflight()
-        payload["mail"] = _stored_draft()
-        payload["pack"] = _stored_pack()
+        if raw_letters and _ma35_renewal_letter(raw_letters[-1]):
+            payload["preflight"] = _stored_preflight()
+            payload["mail"] = _stored_draft()
+            payload["pack"] = _stored_pack()
+        else:
+            payload["preflight"] = None
+            payload["mail"] = None
+            payload["pack"] = None
     except Exception:
         log.error("could not prepare the case")
     return payload
+
+
+def _ma35_renewal_letter(letter):
+    text = " ".join(
+        str(letter.get(key) or "")
+        for key in ("raw_text", "text", "what_they_want", "sender")
+    ).lower()
+    ma35 = "ma 35" in text or "ma35" in text or "magistratsabteilung 35" in text
+    renewal = "aufenthalt" in text and (
+        "verlänger" in text or "verlanger" in text or "nachreichung" in text
+    )
+    return ma35 and renewal
 
 
 def _stored_preflight():
