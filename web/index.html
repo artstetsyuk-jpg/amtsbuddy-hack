@@ -275,6 +275,21 @@
     }
     .review:disabled { color: var(--faint); cursor: default; }
     .review.ready { background: var(--accent); color: var(--on-accent); }
+    .verdict { margin: 18px 0 0; font-size: 15px; font-weight: 600; }
+    .verdict.bad { color: var(--accent); }
+    .verdict.good { color: var(--ok); }
+    .problem {
+      margin: 6px 0 0;
+      font-size: 28px;
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+    }
+    .todo, .check-line { margin: 8px 0 0; font-size: 14px; }
+    .checks { margin-top: 12px; color: var(--muted); font-size: 13px; }
+    .checks p { margin: 6px 0 0; }
+    .fine { margin: 12px 0 0; color: var(--faint); font-size: 11px; }
+    .sheet[hidden] { display: none; }
     .sheet {
       position: fixed;
       inset: 0;
@@ -288,7 +303,9 @@
     .sheet-card {
       width: min(640px, 100%);
       max-height: min(80vh, 720px);
-      overflow: auto;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
       padding: 28px 24px;
       border-radius: 20px;
       background: var(--panel);
@@ -297,6 +314,7 @@
     .sheet-card h2 { margin: 0 0 16px; font-size: 22px; text-align: left; }
     .sheet-card pre {
       margin: 0;
+      overflow: auto;
       white-space: pre-wrap;
       font-family: Inter, "Segoe UI", sans-serif;
       font-size: 16px;
@@ -471,6 +489,8 @@
       state.steps = Array.isArray(plan.steps) ? plan.steps : [];
       state.letters = Array.isArray(plan.letters) ? plan.letters : [];
       state.messages = Array.isArray(plan.messages) ? plan.messages : [];
+      state.preflight = plan.preflight || null;
+      state.mail = plan.mail || null;
       state.activity = Array.isArray(activity.items) ? activity.items : [];
       state.today = plan.today || "";
       render();
@@ -558,6 +578,7 @@
       const log = document.getElementById("log");
       log.replaceChildren();
       state.messages.forEach(function (message) {
+        if (message.event) return;
         const row = document.createElement("article");
         const mine = message.role === "user";
         row.className = "msg " + (mine ? "user" : "assistant");
@@ -639,27 +660,96 @@
         card.append(line);
       });
 
+      const ready = paintCheck(card, state.preflight);
+      const mail = state.mail || {};
       const replyTitle = document.createElement("h3");
       replyTitle.textContent = "Your reply in German";
+      if (!textOf(mail.to)) {
+        const missingTo = document.createElement("p");
+        missingTo.className = "todo";
+        missingTo.textContent = "No email address in the letter";
+        card.append(missingTo);
+      }
       const draft = document.createElement("p");
       draft.className = "draft";
-      draft.textContent = textOf(letter.draft);
+      draft.textContent = textOf(mail.body);
       const review = document.createElement("button");
       review.id = "review";
       review.type = "button";
       review.className = "review";
       review.textContent = "Review and send";
-      const ready = letter.total > 0 && letter.have_count >= letter.total;
       review.disabled = !ready;
       review.dataset.locked = ready ? "no" : "yes";
       if (ready) review.classList.add("ready");
-      review.addEventListener("click", function () { openLetter(textOf(letter.draft)); });
+      review.addEventListener("click", function () { openLetter(fullLetter(mail)); });
       const note = document.createElement("p");
       note.className = "note";
-      note.textContent = ready
-        ? "You check it first. Nothing is sent without you."
-        : "Unlocks when all documents are in. Nothing is sent without you.";
+      note.textContent = "You check it first. Nothing is sent without you.";
       card.append(replyTitle, draft, review, note);
+    }
+    function shortfall(check) {
+      const match = textOf(check && check.detail).match(/short by ([\d.]+) €/);
+      if (!match) return "";
+      const amount = Number(match[1]);
+      if (!Number.isFinite(amount)) return "";
+      return amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " EUR short";
+    }
+    function paintCheck(card, check) {
+      if (!check || !check.status) return false;
+      const rows = Array.isArray(check.checks) ? check.checks : [];
+      const failed = rows.filter(function (item) {
+        return item.status === "fail" || item.status === "missing";
+      });
+      const verdict = document.createElement("p");
+      const green = check.status === "green";
+      verdict.className = "verdict " + (green ? "good" : "bad");
+      verdict.textContent = green
+        ? "Ready to submit"
+        : (check.status === "red" ? "MA 35 would likely send this back" : "Risky – fix recommended");
+      card.append(verdict);
+      if (!green) {
+        let main = failed[0] || null;
+        failed.forEach(function (item) {
+          if (shortfall(item)) main = item;
+        });
+        const problem = document.createElement("p");
+        problem.className = "problem";
+        problem.textContent = shortfall(main) || textOf(main && (main.title || main.detail)) || textOf(check.next_step);
+        const todo = document.createElement("p");
+        todo.className = "todo";
+        todo.textContent = textOf((main && main.fix) || check.next_step);
+        card.append(problem, todo);
+        failed.forEach(function (item) {
+          const line = document.createElement("p");
+          line.className = "check-line";
+          line.textContent = textOf(item.title) + ": " + textOf(item.detail || item.fix);
+          card.append(line);
+        });
+      }
+      const all = document.createElement("details");
+      all.className = "checks";
+      const summary = document.createElement("summary");
+      summary.textContent = "Show all checks";
+      all.append(summary);
+      rows.forEach(function (item) {
+        const line = document.createElement("p");
+        line.textContent = textOf(item.title) + " — " + textOf(item.status);
+        all.append(line);
+      });
+      const fine = document.createElement("p");
+      fine.className = "fine";
+      fine.textContent = textOf(check.disclaimer);
+      card.append(all, fine);
+      return green;
+    }
+    function fullLetter(mail) {
+      const lines = [];
+      if (!textOf(mail.to)) lines.push("No email address in the letter");
+      if (mail.subject) lines.push(textOf(mail.subject));
+      if (mail.body) lines.push(textOf(mail.body));
+      const files = Array.isArray(mail.attachments) ? mail.attachments : [];
+      if (files.length) lines.push("Attachments: " + files.map(textOf).join(", "));
+      return lines.join("\n\n");
     }
     function openLetter(draft) {
       document.getElementById("sheet-text").textContent = draft;
@@ -711,7 +801,11 @@
     async function uploadFile(file) {
       if (!file || state.busy) return;
       setError("");
-      state.messages = state.messages.concat([{ role: "user", content: "Uploaded " + file.name }]);
+      state.busy = true;
+      state.messages = state.messages.concat([
+        { role: "user", content: "Uploaded " + file.name },
+        { role: "assistant", content: "Reading the letter and checking your documents...", pending: true }
+      ]);
       render();
       setBusy(true);
       try {

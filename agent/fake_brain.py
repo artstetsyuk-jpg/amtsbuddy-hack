@@ -41,7 +41,12 @@ def run_agent(user_message=None, event=None, channel="web", max_steps=8):
             "channel": channel,
         })
     elif event:
-        storage.append_message({"role": "user", "content": event, "channel": channel})
+        storage.append_message({
+            "role": "user",
+            "content": event,
+            "channel": channel,
+            "event": True,
+        })
     storage.append_message({
         "role": "assistant",
         "content": reply,
@@ -67,6 +72,14 @@ def _reply_for(text):
             "I won't take a police-station slot from here. Nothing is booked.",
             ["Stopped before booking"],
         )
+
+    if lowered.startswith("new letter:"):
+        if not letter:
+            return "The file is saved. I could not read a letter in it.", ["Read the upload"]
+        return _letter_reply(letter), ["Read the letter and checked your documents"]
+
+    if lowered.startswith("document received:"):
+        return _document_reply(text)
 
     if any(word in lowered for word in ("send", "e-mail", "email")):
         return _send_reply(letter), ["Did not send an email"]
@@ -129,7 +142,7 @@ def _letter_reply(letter):
     have, missing = _split(letter)
     sender = letter.get("sender") or "The office"
     total = len(have) + len(missing)
-    first = "No, it's not a rejection. " + sender + " needs " + str(total) + " documents to renew your permit"
+    first = sender + " needs " + str(total) + " documents to renew your permit"
     first += ", by " + due + "." if due else "."
     second = "If you miss that date, they can reject the application."
     if missing:
@@ -137,6 +150,19 @@ def _letter_reply(letter):
     else:
         third = "All 5 documents are here. Your reply is ready to review."
     return " ".join((first, second, third))
+
+
+def _document_reply(text):
+    kind = ""
+    if ", type " in text:
+        kind = text.split(", type ", 1)[1].strip()
+    names = {
+        "bank": "the bank statement",
+        "insurance": "the health insurance",
+        "enrollment": "the enrolment confirmation",
+    }
+    label = names.get(kind) or _LABELS.get(kind) or kind or "this file"
+    return "Saved " + label + ".", ["Saved the document"]
 
 
 def _missing_reply(letter):

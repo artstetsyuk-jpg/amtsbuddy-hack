@@ -7,6 +7,7 @@ function falls back to Olena's sample files and is labelled demo data.
 import importlib
 import json
 import logging
+import threading
 import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime
@@ -25,6 +26,20 @@ OLENA = config.BASE_DIR / "demo_people" / "1_Olena_nonEU_student"
 ALLOWED = {".pdf", ".png", ".jpg", ".jpeg"}
 MAX_BYTES = 12 * 1024 * 1024
 NOT_BOOKED_YET = "👉 Not booked yet – press ✅ Book it"
+_UPLOAD_LOCK = threading.Lock()
+_FILE_TYPES = {
+    "passport": "passport",
+    "passport_photo": "photo",
+    "photo": "photo",
+    "residence_permit": "residence_permit",
+    "meldezettel": "meldezettel",
+    "meldezettel_form": "meldezettel",
+    "enrolment_confirmation": "enrolment_confirmation",
+    "study_success": "study_success",
+    "health_insurance": "health_insurance",
+    "financial_proof": "financial_proof",
+    "rental_contract": "rental_contract",
+}
 
 
 class ChatBody(BaseModel):
@@ -142,7 +157,7 @@ def chat(body: ChatBody):
         log.error("chat failed")
         demo = True
         result = {
-            "reply": "I could not finish that. Everything saved so far is still here. Nothing was sent.",
+            "reply": "I could not finish that. Everything saved so far is still here.",
             "actions": ["Stopped before any send or booking"],
             "confirmations": [],
             "demo": True,
@@ -173,17 +188,20 @@ async def upload(file: UploadFile = File(...)):
         raise HTTPException(status_code=400, detail="That file is empty.")
     if len(raw) > MAX_BYTES:
         raise HTTPException(status_code=413, detail="That file is larger than 12 MB.")
+    if not _UPLOAD_LOCK.acquire(blocking=False):
+        raise HTTPException(status_code=409, detail="Already reading a file.")
     config.VAULT_DIR.mkdir(parents=True, exist_ok=True)
     dest = config.VAULT_DIR / (uuid.uuid4().hex + suffix)
     dest.write_bytes(raw)
     demo = _demo_mode()
-    result = _ingest(dest, name, suffix, demo)
+    try:
+        result = _ingest(dest, name, suffix, demo)
+    finally:
+        _UPLOAD_LOCK.release()
     reply = result.get("reply") or result.get("error") or "Saved the file."
     if not isinstance(reply, str):
         reply = json.dumps(reply, ensure_ascii=False)
     actions = result.get("actions") or ["Saved the upload"]
-    shown = result.get("display_name") or name
-    _remember_upload(shown, reply, actions)
     return _envelope({
         "ok": bool(result.get("ok", True)),
         "demo": demo or bool(result.get("demo")),
@@ -438,76 +456,6 @@ def _active_vault():
         return []
 
 
-def _spoken_letter():
-    try:
-        from agent import storage
-        letters = storage.list_letters()
-    except Exception:
-        return "The file is saved."
-    if not letters:
-        return "The file is saved."
-    letter = letters[-1]
-    required = list(letter.get("required_documents") or [])
-    vault = _active_vault()
-    have = [doc_type for doc_type in required if _vault_has(doc_type, vault)]
-    missing = [doc_type for doc_type in required if doc_type not in have]
-    due = _spoken_date(letter.get("deadline"), _today())
-    sender = letter.get("sender") or "The office"
-    total = len(required)
-    first = "No, it's not a rejection. " + sender + " needs " + str(total) + " documents to renew your permit"
-    first += ", by " + due + "." if due else "."
-    second = "If you miss that date, they can reject the application."
-    if missing:
-        third = (
-            "You already have " + str(len(have))
-            + ". Send me the other " + str(len(missing))
-            + " and I'll finish the reply."
-        )
-    else:
-        third = "All 5 documents are here. Your reply is ready to review."
-    return " ".join((first, second, third))
-
-
-def _asked_types():
-    try:
-        from agent import storage
-        letters = storage.list_letters()
-    except Exception:
-        letters = []
-    if letters:
-        required = list(letters[-1].get("required_documents") or [])
-        if required:
-            return required
-    return list(_LETTER_ORDER)
-
-
-def _spoken_upload(kind, had):
-    if kind == "official_letter":
-        return _spoken_letter(), ["Read the letter and checked your documents"]
-    if not kind:
-        return (
-            "I'm not sure what this file is. What document is it?",
-            ["The title did not say what this is"],
-        )
-    label = _LABELS.get(kind, "Document")
-    asked = _asked_types()
-    if kind not in asked:
-        text = "Saved. MA 35 did not ask for this one."
-        if had:
-            text += " You already had this."
-        return text, ["Read the document title"]
-    if had:
-        return "Saved. You already had this.", ["Read the document title"]
-    vault = _active_vault()
-    have = sum(1 for doc_type in asked if _vault_has(doc_type, vault))
-    if have >= len(asked):
-        return (
-            "All 5 documents are here. Your reply is ready to review.",
-            ["Checked the documents against the letter"],
-        )
-    return label + " is now in the case.", ["Checked this against the letter"]
-
-
 def _draft(letter, profile):
     ref = letter.get("reference_number") or ""
     text = "Sehr geehrte Damen und Herren, im Anhang übermittle ich Ihnen die angeforderten Unterlagen"
@@ -573,9 +521,132 @@ def _decorate(payload):
             _present_letter(letter, vault, today, steps, profile)
             for letter in (payload.get("letters") or [])
         ]
+        payload["preflight"] = _stored_preflight()
+        payload["mail"] = _stored_draft()
     except Exception:
         log.error("could not prepare the case")
     return payload
+
+
+def _stored_preflight():
+    try:
+        from agent import storage
+        saved = storage.get_state().get("last_preflight")
+        if isinstance(saved, dict) and saved.get("status"):
+            return saved
+        return _refresh_preflight()
+    except Exception:
+        log.error("preflight could not be read")
+        return None
+
+
+def _stored_draft():
+    try:
+        from agent import storage
+        saved = storage.get_state().get("last_draft")
+        if isinstance(saved, dict):
+            return {
+                "to": saved.get("to") or "",
+                "subject": saved.get("subject") or "",
+                "body": saved.get("body") or "",
+                "attachments": list(saved.get("attachments") or []),
+            }
+    except Exception:
+        log.error("draft could not be read")
+    return None
+
+
+def _refresh_preflight():
+    from agent import storage
+    tools = importlib.import_module("agent.tools")
+    result = tools.run_tool("run_preflight", {})
+    if isinstance(result, dict):
+        storage.update_state(last_preflight=result)
+        return result
+    return None
+
+
+def _refresh_draft():
+    from agent import storage
+    if not storage.list_letters():
+        return None
+    tools = importlib.import_module("agent.tools")
+    result = tools.run_tool("draft_email", {
+        "step_id": "residence_permit_renewal",
+        "purpose": "Nachreichung von Unterlagen",
+    })
+    if not isinstance(result, dict):
+        return None
+    draft = {
+        "to": result.get("to") or "",
+        "subject": result.get("subject") or "",
+        "body": result.get("body") or "",
+        "attachments": list(result.get("attachments") or []),
+    }
+    storage.update_state(last_draft=draft)
+    return draft
+
+
+def _refresh_case():
+    try:
+        _refresh_preflight()
+    except Exception:
+        log.error("preflight did not finish")
+    try:
+        _refresh_draft()
+    except Exception:
+        log.error("draft did not finish")
+
+
+def _ask_agent(event):
+    demo = _demo_mode()
+    try:
+        if demo:
+            from agent.fake_brain import run_agent
+        else:
+            from agent.brain import run_agent
+        result = run_agent(event=event, channel="web")
+    except Exception:
+        log.error("agent did not finish the upload")
+        demo = True
+        result = {
+            "reply": "I could not finish reading that. Everything saved so far is still here.",
+            "actions": [],
+            "demo": True,
+        }
+    if not isinstance(result, dict):
+        result = {"reply": str(result), "actions": []}
+    result["demo"] = demo or bool(result.get("demo"))
+    _mark_event(event)
+    return result
+
+
+def _mark_event(event):
+    if not event:
+        return
+    try:
+        from agent import storage
+        with storage.LOCK:
+            history = storage._load("chat", [])
+            for message in reversed(history):
+                if message.get("role") == "user" and message.get("content") == event:
+                    message["event"] = True
+                    storage._save("chat", history)
+                    return
+    except Exception:
+        log.error("could not mark the upload event")
+
+
+def _file_card(name):
+    try:
+        from agent import storage
+        storage.append_message({
+            "role": "user",
+            "content": "Uploaded " + name,
+            "channel": "web",
+        })
+    except Exception:
+        log.error("could not store the file card")
 
 
 def _remember_upload(name, reply, actions):
@@ -603,13 +674,6 @@ def _receive_file():
 
 
 def _ingest(dest, name, suffix, demo):
-    if suffix in {".jpg", ".jpeg", ".png"} and demo:
-        return _store_simple(
-            dest,
-            name,
-            "photo",
-            "I'm not sure what this picture is. What document is it?",
-        )
     receive = _receive_file()
     if receive is None:
         return _sample_file(dest, name, suffix)
@@ -621,24 +685,21 @@ def _ingest(dest, name, suffix, demo):
     if not isinstance(result, dict):
         return _sample_file(dest, name, suffix)
     result = dict(result)
-    text = _text_of(dest) if suffix == ".pdf" else ""
-    kind = _recognize(text)
-    had = _already_had(kind, dest) if kind else False
-    if kind:
-        _retitle(dest, kind)
-        result["type"] = kind
-    elif result.get("type") == "official_letter":
-        kind = "official_letter"
-    _refresh_rules()
-    reply, actions = _spoken_upload(kind, had)
-    result["reply"] = reply
-    result["actions"] = actions
-    if kind == "official_letter" or result.get("type") == "official_letter":
-        result["type"] = "official_letter"
+    kind = str(result.get("type") or "")
+    if kind == "official_letter":
+        event = "New letter: " + name
         result["letter"] = True
-        sender = str(result.get("sender") or "")
-        if "MA 35" in sender or "Magistratsabteilung 35" in text:
-            result["display_name"] = "Letter from MA 35.pdf"
+    else:
+        event = "Document received: " + name + ", type " + kind
+    _file_card(name)
+    agent = _ask_agent(event)
+    _refresh_case()
+    reply = agent.get("reply") or ""
+    if not isinstance(reply, str):
+        reply = json.dumps(reply, ensure_ascii=False)
+    result["reply"] = reply
+    result["actions"] = agent.get("actions") or []
+    result["demo"] = bool(demo or agent.get("demo"))
     return result
 
 
@@ -828,6 +889,26 @@ def _replace(name, data):
         storage._save(name, data)
 
 
+def _add_known_file(path):
+    """Demo papers are known by their file name. Do not run them through receive_file."""
+    from agent import intake
+    from agent import storage
+    text = ""
+    if path.suffix.lower() == ".pdf":
+        read = intake.read_file(str(path))
+        if isinstance(read, dict):
+            text = read.get("text") or ""
+    classified = intake.classify_document(text)
+    doc_type = _FILE_TYPES.get(path.stem.lower(), "other")
+    storage.add_document(
+        doc_type,
+        _LABELS.get(doc_type, path.name),
+        str(path),
+        issue_date=classified.get("issue_date"),
+        valid_until=classified.get("expiry_date"),
+    )
+
+
 def _load_olena():
     from agent import storage
     profile = json.loads((OLENA / "profile.json").read_text(encoding="utf-8"))
@@ -843,22 +924,13 @@ def _load_olena():
     storage.save_profile(profile)
     if not _build_plan(profile):
         _replace("plan", {"steps": _sample_steps(profile)})
-    vault = OLENA / "already_in_vault"
-    receive = _receive_file()
-    if vault.is_dir():
-        for path in sorted(vault.iterdir()):
-            if not path.is_file():
-                continue
-            if receive and path.suffix.lower() == ".pdf":
-                try:
-                    receive(str(path))
-                    kind = _recognize(_text_of(path))
-                    if kind and kind != "official_letter":
-                        _retitle(path, kind)
-                    continue
-                except Exception:
-                    log.error("sample file was stored without intake")
-            storage.add_document("other", path.name, str(path), summary="Sample file from the demo person")
+    for folder_name in ("already_in_vault", "send_during_demo"):
+        folder = OLENA / folder_name
+        if not folder.is_dir():
+            continue
+        for path in sorted(folder.iterdir()):
+            if path.is_file():
+                _add_known_file(path)
     for letter in list(storage.list_letters()):
         storage.delete_letter(letter.get("id"))
     with storage.edit_plan() as plan:
