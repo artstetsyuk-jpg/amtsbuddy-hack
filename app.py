@@ -14,6 +14,7 @@ from datetime import datetime
 from pathlib import Path
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
@@ -27,6 +28,7 @@ ALLOWED = {".pdf", ".png", ".jpg", ".jpeg"}
 MAX_BYTES = 12 * 1024 * 1024
 NOT_BOOKED_YET = "👉 Not booked yet – press ✅ Book it"
 _CHAT_UNAVAILABLE = "AI chat is unavailable right now. Your check and letter still work."
+_UNREADABLE = "Could not read this file. Try again."
 _UPLOAD_LOCK = threading.Lock()
 _FILE_TYPES = {
     "passport": "passport",
@@ -203,7 +205,7 @@ async def upload(file: UploadFile = File(...)):
     dest.write_bytes(raw)
     demo = _demo_mode()
     try:
-        result = _ingest(dest, name, suffix, demo)
+        result = await run_in_threadpool(_ingest, dest, name, suffix, demo)
     finally:
         _UPLOAD_LOCK.release()
     reply = result.get("reply") or result.get("error") or "Saved the file."
@@ -667,6 +669,18 @@ def _receive_file():
     return receive if callable(receive) else None
 
 
+def _unreadable(demo):
+    reply = _UNREADABLE
+    _show_reply_once(reply)
+    return {
+        "ok": False,
+        "demo": bool(demo),
+        "type": "",
+        "reply": reply,
+        "actions": ["Could not read the file"],
+    }
+
+
 def _ingest(dest, name, suffix, demo):
     _file_card(name)
     try:
@@ -674,8 +688,10 @@ def _ingest(dest, name, suffix, demo):
         result = handle_upload(str(dest), channel="web")
     except Exception:
         log.error("upload pipeline failed")
-        return _sample_file(dest, name, suffix)
+        return _unreadable(demo)
     if not isinstance(result, dict):
+        if not demo:
+            return _unreadable(demo)
         return _sample_file(dest, name, suffix)
     result = dict(result)
     reply = result.get("reply") or ""

@@ -181,16 +181,17 @@
     }
     .file-card span { display: block; }
     .typing { display: flex; gap: 5px; height: 22px; align-items: center; }
+    .start .typing { justify-content: center; margin-top: 14px; }
     .typing i {
       width: 6px; height: 6px; border-radius: 50%;
       background: var(--muted); display: block;
-      animation: blink 1.15s infinite;
+      animation: wave 1.05s ease-in-out infinite;
     }
     .typing i:nth-child(2) { animation-delay: 0.15s; }
     .typing i:nth-child(3) { animation-delay: 0.3s; }
-    @keyframes blink {
-      0%, 80%, 100% { opacity: 0.25; }
-      40% { opacity: 1; }
+    @keyframes wave {
+      0%, 70%, 100% { transform: translateY(0); opacity: 0.35; }
+      35% { transform: translateY(-5px); opacity: 1; }
     }
     .composer {
       display: flex;
@@ -288,9 +289,14 @@
       text-align: center;
       text-decoration: none;
     }
-    .verdict { margin: 18px 0 0; font-size: 15px; font-weight: 600; }
+    .verdict { margin: 14px 0 0; font-size: 15px; font-weight: 600; }
     .verdict.bad { color: var(--accent); }
     .verdict.good { color: var(--ok); }
+    .verdict.became-good { animation: to-green 0.9s ease; }
+    @keyframes to-green {
+      0% { color: var(--accent); }
+      100% { color: var(--ok); }
+    }
     .problem {
       margin: 6px 0 0;
       font-size: 28px;
@@ -346,7 +352,8 @@
       .case-wrap.open { position: absolute; right: 0; top: 0; bottom: 0; z-index: 3; width: min(100%, 360px); background: var(--bg); }
     }
     @media (prefers-reduced-motion: reduce) {
-      .typing i, .case-wrap { animation: none; transition: none; }
+      .typing i, .case-wrap, .verdict.became-good { animation: none; transition: none; }
+      .typing i { opacity: 1; transform: none; }
     }
   </style>
 </head>
@@ -384,6 +391,7 @@
             </div>
             <p class="error" data-error></p>
           </form>
+          <div id="start-typing" class="typing" hidden><i></i><i></i><i></i></div>
           <div class="chips">
             <button class="chip" type="button" data-prompt="Explain a letter">Explain a letter</button>
             <button class="chip" type="button" data-prompt="What am I missing?">What am I missing?</button>
@@ -443,7 +451,7 @@
       residence_permit: "residence permit"
     };
     const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-    const state = { demo: false, profile: {}, steps: [], letters: [], messages: [], activity: [], today: "", busy: false };
+    const state = { demo: false, profile: {}, steps: [], letters: [], messages: [], activity: [], today: "", busy: false, checkStatus: "" };
     const fileInput = document.getElementById("file");
 
     function themeName() {
@@ -470,7 +478,14 @@
       Object.keys(WORDS).forEach(function (key) {
         text = text.replace(new RegExp("\\b" + key + "\\b", "g"), WORDS[key]);
       });
-      return text;
+      return formatMoney(text);
+    }
+    function formatMoney(text) {
+      return textOf(text).replace(/\b\d[\d,]*\.\d{2}(?=\s*€)/g, function (raw) {
+        const amount = Number(raw.replace(/,/g, ""));
+        if (!Number.isFinite(amount)) return raw;
+        return amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      });
     }
     function setBusy(busy) {
       state.busy = busy;
@@ -480,7 +495,9 @@
       });
       const review = document.getElementById("review");
       if (review && review.dataset.locked === "yes") review.disabled = true;
-      document.getElementById("typing").hidden = !busy || document.getElementById("chat").hidden;
+      const startVisible = !document.getElementById("start").hidden;
+      document.getElementById("typing").hidden = !busy || startVisible;
+      document.getElementById("start-typing").hidden = !busy || !startVisible;
     }
     function setError(message) {
       document.querySelectorAll("[data-error]").forEach(function (el) { el.textContent = message || ""; });
@@ -640,7 +657,10 @@
       const card = document.getElementById("case-card");
       card.replaceChildren();
       const letter = letterCase();
-      if (!letter) return;
+      if (!letter) {
+        state.checkStatus = "";
+        return;
+      }
       const days = document.createElement("p");
       days.className = "days";
       days.textContent = daysHeadline(letter.days_left);
@@ -653,6 +673,8 @@
       if (letter.due) bits.push("reply by " + letter.due);
       sub.textContent = bits.join(", ");
       card.append(days, title, sub);
+
+      const ready = paintCheck(card, state.preflight);
 
       const head = document.createElement("div");
       head.className = "doc-head";
@@ -674,32 +696,41 @@
         card.append(line);
       });
 
-      const ready = paintCheck(card, state.preflight);
-      const mail = state.mail || {};
-      const replyTitle = document.createElement("h3");
-      replyTitle.textContent = "Your reply in German";
-      if (!textOf(mail.to)) {
-        const missingTo = document.createElement("p");
-        missingTo.className = "todo";
-        missingTo.textContent = "No email address in the letter";
-        card.append(missingTo);
+      const mail = state.mail;
+      const hasDraft = Boolean(mail && textOf(mail.body).trim());
+      if (!hasDraft) {
+        const wait = document.createElement("p");
+        wait.className = "todo";
+        wait.textContent = "I'll write the reply once this is fixed.";
+        card.append(wait);
+      } else {
+        const replyTitle = document.createElement("h3");
+        replyTitle.textContent = "Your reply in German";
+        if (!textOf(mail.to)) {
+          const missingTo = document.createElement("p");
+          missingTo.className = "todo";
+          missingTo.textContent = "No email address in the letter";
+          card.append(replyTitle, missingTo);
+        } else {
+          card.append(replyTitle);
+        }
+        const draft = document.createElement("p");
+        draft.className = "draft";
+        draft.textContent = textOf(mail.body);
+        const review = document.createElement("button");
+        review.id = "review";
+        review.type = "button";
+        review.className = "review";
+        review.textContent = "Review and send";
+        review.disabled = !ready;
+        review.dataset.locked = ready ? "no" : "yes";
+        if (ready) review.classList.add("ready");
+        review.addEventListener("click", function () { openLetter(fullLetter(mail)); });
+        const note = document.createElement("p");
+        note.className = "note";
+        note.textContent = "You check it first. Nothing is sent without you.";
+        card.append(draft, review, note);
       }
-      const draft = document.createElement("p");
-      draft.className = "draft";
-      draft.textContent = textOf(mail.body);
-      const review = document.createElement("button");
-      review.id = "review";
-      review.type = "button";
-      review.className = "review";
-      review.textContent = "Review and send";
-      review.disabled = !ready;
-      review.dataset.locked = ready ? "no" : "yes";
-      if (ready) review.classList.add("ready");
-      review.addEventListener("click", function () { openLetter(fullLetter(mail)); });
-      const note = document.createElement("p");
-      note.className = "note";
-      note.textContent = "You check it first. Nothing is sent without you.";
-      card.append(replyTitle, draft, review, note);
       if (ready && state.pack && state.pack.available) {
         const download = document.createElement("a");
         download.className = "download";
@@ -711,14 +742,17 @@
       }
     }
     function shortfall(check) {
-      const match = textOf(check && check.detail).match(/short by ([\d.]+) €/);
+      const match = formatMoney(check && check.detail).match(/short by ([\d,.]+) €/);
       if (!match) return "";
-      const amount = Number(match[1]);
+      const amount = Number(match[1].replace(/,/g, ""));
       if (!Number.isFinite(amount)) return "";
-      return amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " EUR short";
+      return amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " € short";
     }
     function paintCheck(card, check) {
-      if (!check || !check.status) return false;
+      if (!check || !check.status) {
+        state.checkStatus = "";
+        return false;
+      }
       const rows = Array.isArray(check.checks) ? check.checks : [];
       const failed = rows.filter(function (item) {
         return item.status === "fail" || item.status === "missing";
@@ -726,10 +760,12 @@
       const verdict = document.createElement("p");
       const green = check.status === "green";
       verdict.className = "verdict " + (green ? "good" : "bad");
+      if (green && state.checkStatus === "red") verdict.classList.add("became-good");
       verdict.textContent = green
         ? "Ready to submit"
         : (check.status === "red" ? "MA 35 would likely send this back" : "Risky – fix recommended");
       card.append(verdict);
+      state.checkStatus = check.status;
       if (!green) {
         let main = failed[0] || null;
         failed.forEach(function (item) {
@@ -737,17 +773,11 @@
         });
         const problem = document.createElement("p");
         problem.className = "problem";
-        problem.textContent = shortfall(main) || textOf(main && (main.title || main.detail)) || textOf(check.next_step);
+        problem.textContent = shortfall(main) || formatMoney(main && (main.title || main.detail)) || formatMoney(check.next_step);
         const todo = document.createElement("p");
         todo.className = "todo";
-        todo.textContent = textOf((main && main.fix) || check.next_step);
+        todo.textContent = formatMoney((main && main.fix) || check.next_step);
         card.append(problem, todo);
-        failed.forEach(function (item) {
-          const line = document.createElement("p");
-          line.className = "check-line";
-          line.textContent = textOf(item.title) + ": " + textOf(item.detail || item.fix);
-          card.append(line);
-        });
       }
       const all = document.createElement("details");
       all.className = "checks";
@@ -802,8 +832,11 @@
       const message = text.trim();
       if (!message || state.busy) return;
       setError("");
-      state.messages = state.messages.concat([{ role: "user", content: message }]);
-      render();
+      const starting = state.messages.length === 0;
+      if (!starting) {
+        state.messages = state.messages.concat([{ role: "user", content: message }]);
+        render();
+      }
       setBusy(true);
       try {
         const data = await api("/api/chat", {
@@ -825,11 +858,14 @@
       if (!file || state.busy) return;
       setError("");
       state.busy = true;
-      state.messages = state.messages.concat([
-        { role: "user", content: "Uploaded " + file.name },
-        { role: "assistant", content: "Reading the letter and checking your documents...", pending: true }
-      ]);
-      render();
+      const starting = state.messages.length === 0;
+      if (!starting) {
+        state.messages = state.messages.concat([
+          { role: "user", content: "Uploaded " + file.name },
+          { role: "assistant", content: "Reading the letter and checking your documents...", pending: true }
+        ]);
+        render();
+      }
       setBusy(true);
       try {
         const body = new FormData();
