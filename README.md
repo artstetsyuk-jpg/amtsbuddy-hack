@@ -11,13 +11,13 @@ You upload an official letter on the website. AmtsBuddy explains it, and for an 
 
 ## The problem
 
-Every student from outside the EU renews their Austrian residence permit **every year**. The letters are in bureaucratic German ("Nachreichung", "binnen zwei Wochen ab Zustellung", "widrigenfalls…"), deadlines are short, and one missing or wrong document triggers a request for more documents – which can add **up to 90 days** to the 90-day decision period. Vienna's immigration office MA 35 closed over **165,000 cases** in 2025.
+Every student from outside the EU renews their Austrian residence permit **every year**. The letters are in bureaucratic German ("Nachreichung", "binnen zwei Wochen ab Zustellung", "widrigenfalls…"), deadlines are short, and one missing or wrong document triggers a request for more documents – which can add **up to 90 days** to the 90-day decision period. Vienna's immigration office MA 35 closed **143,590 immigration cases in 2025** ([Jahresbericht MA 35](https://www.wien.gv.at/pdf/ma35/jahresbericht.pdf)).
 
 People don't fail because the rules are secret. They fail because the rules are scattered, the deadlines are counted in a way nobody explains, and nobody checks the file before it goes in.
 
 ## What AmtsBuddy does
 
-You talk to it in the website chat and drop PDFs there. It works from those uploads.
+You talk to it in the website chat and drop a PDF or a photo there. It works from those uploads.
 
 | | What happens | How |
 |---|---|---|
@@ -30,14 +30,14 @@ You talk to it in the website chat and drop PDFs there. It works from those uplo
 | ⏳ **Deadline too close** | If a deadline is 7 days away or less and documents are missing, it offers to ask the office for more time and writes the formal request (Fristerstreckung). It refuses for appeal periods, which the law does not allow to extend, and never invents the reason. | **Extension request** – § 33 AVG rules, exact German text, warns that the request does not stop the deadline. |
 | 🗓️ **Looking ahead** | Builds the person's year of paperwork – renewal window, last day to file, passport and insurance expiry, university fee deadlines, last chance for a tax refund, letter deadlines – and exports it to the phone calendar with reminders. | **Timeline** – `.ics` export, 3-day reminders. |
 | 💶 **Found money** | Reads the rental contract: an agent fee paid after 1 July 2023 that the landlord should have paid, the 25 % fixed-term deduction, an Altbau rent far above the legal base value (Richtwert 6.74 €/m²). Never promises – points to the Arbeiterkammer and MA 25. | **Rent Check** |
-| 📅 **An appointment** | "Book me an ID Austria appointment" → checks the police station nearest to you on the real Interior Ministry system and stops before Book. | Playwright on citizen.bmi.gv.at |
+| 📅 **An appointment** | "Book me an ID Austria appointment" → checks one police station at a time (Floridsdorf for Olena) on the real Interior Ministry system and stops before Book. | Playwright on citizen.bmi.gv.at |
 
 ### Limits
 
 - Only an **MA 35 renewal** letter runs the full document check, the German reply and the PDF. Other letters (tax office, ÖGK, ORF levy, university, parking fine) are explained.
 - The app **does not read the inbox**. You upload the letter on the website.
 - It **never sends** email and never pays. Booking fills the real form and stops before Book.
-- PDF letters are read as text. Photo reading is not part of this version.
+- PDF letters are read as text. JPG or PNG photos of letters are read with the vision model. Unclear photos are refused. Photo reading was tested with fictional letters only.
 
 ### The demo story (Olena, fictional)
 
@@ -141,14 +141,14 @@ Website chat ──────► agent/brain.py  (tool-calling loop, max 8 ste
                                 ├─ letter_decoder   deadlines, appeal periods, consequences (rules)
                                 ├─ preflight        12 document checks, MA 35 renewal only
                                 ├─ facts            verified knowledge with sources
-                                ├─ intake           PDF text → letters or vault documents
+                                ├─ intake           PDF text or a letter photo → letters or vault documents
                                 ├─ draft_email      formal German reply, never sent
                                 ├─ submission_pack  one PDF for the office
                                 ├─ extension_request formal request for more time (authority deadlines only)
                                 ├─ timeline         year of deadlines → .ics calendar
                                 ├─ rent_check       agent fee, fixed-term deduction, Richtwert
                                 ├─ scam_check       fake letters stopped before anything happens
-                                └─ booking          nearest police station, stops before "Book"
+                                └─ booking          one station at a time (Floridsdorf for Olena), stops before "Book"
                                 │
                          data/  JSON storage (profile, vault, plan, letters) – one lock, atomic writes
 ```

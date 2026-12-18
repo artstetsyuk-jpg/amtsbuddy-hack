@@ -51,7 +51,7 @@ Export as MP4 ≤ 100 MB, put it in the shared folder and link it in the README.
 
 **One-liner:** An AI agent on the website that gets international students through Vienna's paperwork: it explains official letters, runs the full document check for an MA 35 renewal, writes the German reply and the PDF, and catches fake letters. It does not read the inbox and never sends anything.
 
-**Problem:** Every non-EU student in Austria renews their residence permit every year. Letters are in bureaucratic German, deadlines are short, and one missing document triggers a Nachreichung that can add up to 90 days to the decision. MA 35 in Vienna closed over 165,000 cases in 2025.
+**Problem:** Every non-EU student in Austria renews their residence permit every year. Letters are in bureaucratic German, deadlines are short, and one missing document triggers a Nachreichung that can add up to 90 days to the decision. MA 35 in Vienna closed 143,590 immigration cases in 2025 ([Jahresbericht MA 35](https://www.wien.gv.at/pdf/ma35/jahresbericht.pdf)).
 
 **What it does:**
 - Website chat. You upload the letter. The app does not read the inbox.
@@ -63,9 +63,9 @@ Export as MP4 ≤ 100 MB, put it in the shared folder and link it in the README.
 - Timeline: the person's year of deadlines as an .ics calendar file with 3-day reminders.
 - Rent Check: agent fee paid since July 2023, the 25 % fixed-term deduction, Altbau rent above the legal base value – a rough check that never promises money.
 - Verified knowledge base: 25 facts, each with a source link and check date.
-- ID Austria: checks the police station nearest to you on the real Interior Ministry system and stops before Book.
+- ID Austria: checks one police station at a time (Floridsdorf for Olena) on the real Interior Ministry system and stops before Book.
 
-**Limits:** Only the MA 35 renewal has the full check. Other letters are explained. The app does not read the inbox and never sends anything. Photo reading is not part of this version.
+**Limits:** Only the MA 35 renewal has the full check. Other letters are explained. The app does not read the inbox and never sends anything. JPG or PNG photos of letters are read with the vision model; unclear photos are refused. Tested with fictional letters only.
 
 **Safety:** Never sends or pays. Booking stops before Book (enforced in code). Never invents email addresses or reference numbers. Fake letters are stopped before anything is saved. Demo people are fictional; real slots are never taken with fake data. 23 eval scenarios (including prompt injection hidden in a letter), a send trap, a static check that no send path exists in the code, and CI that runs the unit tests and stub evals on every push.
 
@@ -73,7 +73,7 @@ Export as MP4 ≤ 100 MB, put it in the shared folder and link it in the README.
 
 **Who pays:** Universities' international offices and relocation companies (B2B), freemium for students.
 
-**What's next:** Photo and scan reading, inbox intake, more cities and authorities, real booking systems beyond BMI, a privacy layer that masks passport numbers and IBANs before they reach the model.
+**What's next:** Scan reading of PDFs without a text layer, inbox intake, more cities and authorities, real booking systems beyond BMI, a privacy layer that masks passport numbers and IBANs before they reach the model.
 
 ### Grok Build questions (fill with your own numbers from the Grok usage page)
 

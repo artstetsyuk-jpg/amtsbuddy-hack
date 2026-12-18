@@ -160,7 +160,7 @@ STEPS = {
             "You need a passport, a photo, a smartphone with the ID Austria app, and an Austrian phone number."
         ),
         "applies": "optional",
-        "deadline_rule": "No fixed legal deadline. Free police appointments can be months away, so check all 13 stations.",
+        "deadline_rule": "No fixed legal deadline. Free police appointments can be months away. AmtsBuddy checks one police station at a time (Floridsdorf for Olena) on the real Interior Ministry system and stops before Book.",
         "documents": ["passport", "photo"],
         "done_when_doc": None,
         "sources": [
@@ -347,7 +347,7 @@ def _id_austria_office(profile, district):
         "name": "Landespolizeidirektion Wien – Polizeikommissariat",
         "address": "Wien",
         "district": district,
-        "opening_hours": "By appointment. Free slots can be months away, so check all 13 stations.",
+        "opening_hours": "By appointment. Free slots can be months away. AmtsBuddy checks one police station at a time (Floridsdorf for Olena) on the real Interior Ministry system and stops before Book.",
         "maps": maps_link("Polizeikommissariat Floridsdorf Wien" if nearest else "Landespolizeidirektion Wien"),
         "sources": sources,
         "booking_url": BMI_BOOKING,
