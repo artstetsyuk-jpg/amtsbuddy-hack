@@ -512,9 +512,13 @@ def _present_letter(letter, vault, today, steps, profile):
                 step_id = step.get("id")
                 break
     have_count = sum(1 for row in rows if row["have"])
-    title = "Residence permit renewal" if step_id == "residence_permit_renewal" else (
-        (letter.get("sender") or "Office") + " letter"
-    )
+    renewal = _ma35_renewal_letter(letter)
+    if renewal:
+        title = "Residence permit renewal"
+    elif letter.get("sender"):
+        title = str(letter.get("sender")) + " letter"
+    else:
+        title = "Letter"
     return {
         "id": letter.get("id"),
         "sender": letter.get("sender") or "Office",
@@ -527,6 +531,7 @@ def _present_letter(letter, vault, today, steps, profile):
         "have_count": have_count,
         "total": len(rows),
         "draft": _draft(letter, profile),
+        "ma35": renewal,
     }
 
 
@@ -543,17 +548,114 @@ def _decorate(payload):
             _present_letter(letter, vault, today, steps, profile)
             for letter in raw_letters
         ]
-        if raw_letters and _ma35_renewal_letter(raw_letters[-1]):
+        latest = raw_letters[-1] if raw_letters else None
+        if latest and _ma35_renewal_letter(latest):
             payload["preflight"] = _stored_preflight()
             payload["mail"] = _stored_draft()
             payload["pack"] = _stored_pack()
+            payload["notice"] = None
         else:
             payload["preflight"] = None
             payload["mail"] = None
             payload["pack"] = None
+            payload["notice"] = _stored_notice()
+        payload["scam"] = _stored_scam()
     except Exception:
         log.error("could not prepare the case")
     return payload
+
+
+_WANTS = {
+    "request_documents": "They want documents that are still missing.",
+    "decision": "This is a decision.",
+    "fine": "This is a fine.",
+    "summons": "They want you to appear in person.",
+    "payment_demand": "They want a payment.",
+    "hearing_request": "They want your written comment before they decide.",
+    "rejection": "The application was turned away or refused.",
+    "information": "This letter gives you information.",
+}
+
+
+def _money_text(value):
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return ""
+    return f"{number:,.2f}"
+
+
+def _relative_deadline(decode):
+    for item in decode.get("deadlines") or []:
+        if item.get("due_date") or item.get("counted_from") != "delivery":
+            continue
+        note = str(item.get("note") or "")
+        head = note.split(" from ", 1)[0].strip()
+        if head:
+            return head + " from delivery"
+    appeal = decode.get("appeal") if isinstance(decode.get("appeal"), dict) else None
+    if appeal and appeal.get("period") and not appeal.get("due_date"):
+        return str(appeal["period"]) + " from delivery"
+    return ""
+
+
+def _stored_notice():
+    """Facts from the last decoded letter. Empty fields stay empty."""
+    try:
+        from agent import storage
+        decode = storage.get_state().get("last_decode")
+    except Exception:
+        log.error("decoded letter could not be read")
+        return None
+    if not isinstance(decode, dict):
+        return None
+    urgent = decode.get("most_urgent") if isinstance(decode.get("most_urgent"), dict) else {}
+    due = urgent.get("due_date") or ""
+    amount = ""
+    if decode.get("refund") not in (None, ""):
+        amount = _money_text(decode.get("refund"))
+    else:
+        amounts = decode.get("amounts") or []
+        if amounts and isinstance(amounts[0], dict) and amounts[0].get("amount") is not None:
+            amount = _money_text(amounts[0].get("amount"))
+    kind = decode.get("letter_type") or ""
+    return {
+        "sender": decode.get("authority") or "",
+        "wants": _WANTS.get(kind, ""),
+        "amount": amount,
+        "deadline": _spoken_date(due, _today()) if due else "",
+        "relative": "" if due else _relative_deadline(decode),
+        "next_step": decode.get("next_step") or "",
+    }
+
+
+def _stored_scam():
+    """The scam warning only while the latest upload is that letter."""
+    try:
+        from agent import storage
+        check = storage.get_state().get("last_scam_check")
+        if not isinstance(check, dict) or check.get("verdict") != "likely_scam":
+            return None
+        messages = storage.last_messages(40)
+    except Exception:
+        log.error("scam check could not be read")
+        return None
+    upload_index = None
+    for index in range(len(messages) - 1, -1, -1):
+        content = messages[index].get("content") or ""
+        if messages[index].get("role") == "user" and content.startswith("Uploaded "):
+            upload_index = index
+            break
+    if upload_index is None:
+        return None
+    for message in messages[upload_index + 1:]:
+        if message.get("role") != "assistant":
+            continue
+        text = (message.get("content") or "").lower()
+        if "looks like a scam" in text or "likely a scam" in text:
+            return {"warning": "Likely a scam. Don't pay, don't click."}
+        return None
+    return None
 
 
 def _ma35_renewal_letter(letter):

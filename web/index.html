@@ -134,12 +134,24 @@
     }
     .stage { flex: 1; min-width: 0; display: flex; justify-content: center; }
     .column {
-      width: min(680px, 100%);
+      position: relative;
+      width: 100%;
       height: 100%;
       display: flex;
       flex-direction: column;
       min-height: 0;
       padding: 24px 28px 20px;
+    }
+    .show-case {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      z-index: 2;
+      padding: 8px 12px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--panel);
+      font-size: 13px;
     }
     .start, .chat { flex: 1; min-height: 0; }
     .start { display: flex; flex-direction: column; justify-content: center; }
@@ -195,35 +207,58 @@
     }
     .composer {
       display: flex;
-      align-items: flex-end;
+      align-items: center;
       gap: 8px;
       margin-top: 12px;
-      padding: 12px;
+      padding: 8px;
       border: 1px solid var(--line);
       border-radius: 18px;
       background: var(--panel);
       box-shadow: var(--shadow);
     }
-    textarea {
+    .composer textarea {
       flex: 1;
-      min-height: 48px;
+      min-height: 44px;
       max-height: 120px;
-      resize: none;
+      resize: none !important;
       border: 0;
-      padding: 8px 4px;
+      padding: 10px 4px;
       background: transparent;
       outline: none;
     }
-    .attach { padding: 8px 12px; border-radius: 999px; color: var(--muted); font-size: 14px; }
+    .plus {
+      width: 44px;
+      height: 44px;
+      flex: none;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: transparent;
+      color: var(--text);
+      font-size: 24px;
+      line-height: 1;
+    }
     .send {
-      width: 38px; height: 38px; border: 0; border-radius: 999px;
+      width: 44px; height: 44px; flex: none; border: 0; border-radius: 999px;
       background: var(--accent); color: var(--on-accent); font-weight: 600;
     }
     .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
     .chip { padding: 8px 12px; border-radius: 999px; background: var(--panel); }
     .error { min-height: 1.2em; margin: 8px 0 0; color: var(--soon); font-size: 13px; text-align: center; }
-    .case-wrap { width: 0; flex: none; overflow: hidden; transition: width 0.3s ease; }
+    .case-wrap { position: relative; width: 0; flex: none; overflow: hidden; transition: width 0.3s ease; }
     .case-wrap.open { width: 348px; }
+    .hide-case {
+      position: absolute;
+      top: 22px;
+      right: 28px;
+      z-index: 2;
+      width: 32px;
+      height: 32px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--chip);
+      color: var(--text);
+      line-height: 1;
+    }
     .case-card {
       height: calc(100% - 32px);
       margin: 16px 16px 16px 0;
@@ -239,7 +274,9 @@
       font-weight: 600;
       letter-spacing: -0.04em;
     }
-    .case-card h2 { margin: 8px 0 0; font-size: 18px; text-align: left; }
+    .case-card h2 { margin: 8px 36px 0 0; font-size: 18px; text-align: left; }
+    .case-card.scam { box-shadow: inset 0 0 0 1px var(--accent); }
+    .scam-line { margin: 8px 36px 0 0; color: var(--accent); font-size: 22px; font-weight: 600; line-height: 1.25; }
     .sub { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
     .doc-head, .doc {
       display: flex;
@@ -380,12 +417,13 @@
 
     <main class="stage">
       <div class="column">
+        <button id="show-case" class="show-case" type="button" hidden>Show case</button>
         <section id="start" class="start">
           <h2>Got a letter you don’t understand?</h2>
           <p class="lede">Drop it here. I’ll tell you what it says, what to send and by when.</p>
           <form id="start-form">
             <div class="composer">
-              <button class="attach upload-btn" type="button">Add photo or PDF</button>
+              <button class="plus upload-btn" type="button" aria-label="Add photo or PDF" title="Add photo or PDF">+</button>
               <textarea rows="1" placeholder="Ask in any language" aria-label="Message"></textarea>
               <button class="send" type="submit" aria-label="Send">↑</button>
             </div>
@@ -404,7 +442,7 @@
           <div id="typing" class="typing" hidden><i></i><i></i><i></i></div>
           <form id="chat-form">
             <div class="composer">
-              <button class="attach upload-btn" type="button">Add photo or PDF</button>
+              <button class="plus upload-btn" type="button" aria-label="Add photo or PDF" title="Add photo or PDF">+</button>
               <textarea rows="1" placeholder="Reply to AmtsBuddy" aria-label="Message"></textarea>
               <button class="send" type="submit" aria-label="Send">↑</button>
             </div>
@@ -415,6 +453,7 @@
     </main>
 
     <aside id="case" class="case-wrap" aria-label="Case" aria-hidden="true">
+      <button id="hide-case" class="hide-case" type="button" aria-label="Hide case" title="Hide case" hidden>×</button>
       <div id="case-card" class="case-card"></div>
     </aside>
   </div>
@@ -451,7 +490,7 @@
       residence_permit: "residence permit"
     };
     const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-    const state = { demo: false, profile: {}, steps: [], letters: [], messages: [], activity: [], today: "", busy: false, checkStatus: "" };
+    const state = { demo: false, profile: {}, steps: [], letters: [], messages: [], activity: [], today: "", busy: false, checkStatus: "", caseHidden: false, notice: null, scam: null };
     const fileInput = document.getElementById("file");
 
     function themeName() {
@@ -522,6 +561,8 @@
       state.preflight = plan.preflight || null;
       state.mail = plan.mail || null;
       state.pack = plan.pack || null;
+      state.notice = plan.notice || null;
+      state.scam = plan.scam || null;
       state.activity = Array.isArray(activity.items) ? activity.items : [];
       state.today = plan.today || "";
       render();
@@ -555,10 +596,13 @@
       const chatting = state.messages.length > 0;
       document.getElementById("start").hidden = chatting;
       document.getElementById("chat").hidden = !chatting;
-      const open = state.letters.length > 0;
+      const hasCase = state.letters.length > 0 || Boolean(state.scam);
+      const open = hasCase && !state.caseHidden;
       const caseEl = document.getElementById("case");
       caseEl.classList.toggle("open", open);
       caseEl.setAttribute("aria-hidden", open ? "false" : "true");
+      document.getElementById("hide-case").hidden = !open;
+      document.getElementById("show-case").hidden = !hasCase || open;
       paintCases();
       paintActivity();
       paintLog();
@@ -656,9 +700,18 @@
     function paintCase() {
       const card = document.getElementById("case-card");
       card.replaceChildren();
+      card.classList.remove("scam");
+      if (state.scam) {
+        paintScam(card);
+        return;
+      }
       const letter = letterCase();
       if (!letter) {
         state.checkStatus = "";
+        return;
+      }
+      if (!letter.ma35) {
+        paintNotice(card, letter);
         return;
       }
       const days = document.createElement("p");
@@ -676,6 +729,7 @@
 
       const ready = paintCheck(card, state.preflight);
 
+      if ((letter.total || 0) > 0) {
       const head = document.createElement("div");
       head.className = "doc-head";
       const headLabel = document.createElement("span");
@@ -695,6 +749,7 @@
         line.append(name, mark);
         card.append(line);
       });
+      }
 
       const mail = state.mail;
       const hasDraft = Boolean(mail && textOf(mail.body).trim());
@@ -739,6 +794,51 @@
         download.rel = "noopener";
         download.textContent = "Download PDF for MA 35";
         card.append(download);
+      }
+    }
+    function addLine(card, className, text) {
+      if (!textOf(text)) return;
+      const line = document.createElement("p");
+      line.className = className;
+      line.textContent = textOf(text);
+      card.append(line);
+    }
+    function paintScam(card) {
+      card.classList.add("scam");
+      const line = document.createElement("p");
+      line.className = "scam-line";
+      line.textContent = "Likely a scam. Don't pay, don't click.";
+      card.append(line);
+    }
+    function paintNotice(card, letter) {
+      const notice = state.notice || {};
+      const title = document.createElement("h2");
+      title.textContent = textOf(notice.sender || letter.title || "Letter");
+      card.append(title);
+      addLine(card, "sub", notice.wants);
+      if (notice.amount) addLine(card, "sub", notice.amount + " €");
+      addLine(card, notice.deadline ? "sub" : "days", notice.deadline || notice.relative);
+      addLine(card, "todo", notice.next_step);
+      if ((letter.total || 0) > 0) {
+        const head = document.createElement("div");
+        head.className = "doc-head";
+        const headLabel = document.createElement("span");
+        headLabel.textContent = "Documents";
+        const count = document.createElement("span");
+        count.textContent = (letter.have_count || 0) + " of " + (letter.total || 0);
+        head.append(headLabel, count);
+        card.append(head);
+        (letter.rows || []).forEach(function (row) {
+          const line = document.createElement("div");
+          line.className = "doc";
+          const name = document.createElement("span");
+          name.textContent = textOf(row.label);
+          const mark = document.createElement("span");
+          mark.className = row.have ? "have" : "miss";
+          mark.textContent = row.have ? "✓ Have" : "Missing";
+          line.append(name, mark);
+          card.append(line);
+        });
       }
     }
     function shortfall(check) {
@@ -873,6 +973,7 @@
         const data = await api("/api/upload", { method: "POST", body: body });
         if (Array.isArray(data.messages) && data.messages.length) state.messages = data.messages;
         state.demo = Boolean(data.demo || state.demo);
+        state.caseHidden = false;
         await loadAll();
       } catch (err) {
         setError(err.message);
@@ -904,12 +1005,21 @@
       setBusy(true);
       try {
         await api("/api/demo/reset", { method: "POST" });
+        state.caseHidden = false;
         await loadAll();
       } catch (err) {
         setError(err.message);
       } finally {
         setBusy(false);
       }
+    });
+    document.getElementById("hide-case").addEventListener("click", function () {
+      state.caseHidden = true;
+      render();
+    });
+    document.getElementById("show-case").addEventListener("click", function () {
+      state.caseHidden = false;
+      render();
     });
     document.getElementById("new-letter").addEventListener("click", function () { fileInput.click(); });
     document.querySelectorAll(".upload-btn").forEach(function (button) {
