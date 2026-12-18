@@ -20,10 +20,12 @@ DISCLAIMER = (
 POSTING_NOTE = (
     "If you post it, posting on the last day counts (§ 33 Abs 3 AVG) – keep the receipt."
 )
-COUNTED_FROM_LETTER = (
-    "counted from the letter date – the real deadline usually starts on the day of delivery"
+_FROM_LETTER_DATE = re.compile(
+    r"ab\s+(?:dem\s+)?(?:Datum\s+(?:dieses|des)\s+Schreibens|Briefdatum|Ausstellungsdatum|heute)"
+    r"|ab\s+(?:dem\s+Tag\s+)?der\s+Ausfertigung"
+    r"|vom\s+Datum\s+(?:dieses|des)\s+Schreibens",
+    re.IGNORECASE,
 )
-COUNTED_FROM_RECEIPT = "counted from the day you received the letter"
 REGISTERED_HINT = (
     "A registered letter counts as delivered on the first day it could be picked up "
     "at the post office, even if you pick it up later – the deadline may already be running."
@@ -529,15 +531,46 @@ def find_amounts(text, spans):
     return amounts
 
 
-def _resolve_anchor(delivered_on, letter_date, letter_date_found):
+def _period_label(count, unit):
+    """Short English length, e.g. 14 days or 2 weeks → '2 weeks'."""
+    if unit.startswith("woche") or (unit.startswith("tag") and count % 7 == 0 and count >= 7):
+        weeks = count if unit.startswith("woche") else count // 7
+        return "1 week" if weeks == 1 else f"{weeks} weeks"
+    if unit.startswith("tag"):
+        return "1 day" if count == 1 else f"{count} days"
+    if unit.startswith("monat"):
+        return "1 month" if count == 1 else f"{count} months"
+    return f"{count} {unit}"
+
+
+def _receipt_note(count, unit):
+    return (
+        f"{_period_label(count, unit)} from the day you received the letter "
+        "– tell me that date and I'll calculate the exact deadline."
+    )
+
+
+def _starts_on_letter_date(text, start, end, sentence):
+    window = text[max(0, start - 80):end + 80]
+    return bool(_FROM_LETTER_DATE.search(window) or _FROM_LETTER_DATE.search(sentence or ""))
+
+
+def _anchor_for_period(origin, count, unit, delivered_on, letter_date, letter_date_found):
+    """Return (anchor date or None, counted_from, note).
+
+    The letter date is used only when the letter itself starts the period there.
+    Delivery periods stay open until delivered_on is known.
+    """
+    if origin == "letter_date":
+        for candidate in (letter_date, letter_date_found):
+            parsed = parse_iso(candidate)
+            if parsed:
+                return parsed, "letter_date", ""
+        return None, "letter_date", "The letter starts this period on the letter date, which was not found."
     delivered = parse_iso(delivered_on)
     if delivered:
         return delivered, "delivery", ""
-    for candidate in (letter_date, letter_date_found):
-        parsed = parse_iso(candidate)
-        if parsed:
-            return parsed, "letter_date", COUNTED_FROM_LETTER
-    return None, "unknown", COUNTED_FROM_RECEIPT
+    return None, "delivery", _receipt_note(count, unit)
 
 
 def _join_note(*parts):
@@ -574,15 +607,12 @@ def find_deadlines(text, spans, delivered_on, letter_date, letter_date_found, to
     for start, end, kind, payload in candidates:
         if start < last_end:
             continue
-        chosen.append((start, kind, payload))
+        chosen.append((start, end, kind, payload))
         last_end = end
 
-    anchor, counted_from, anchor_note = _resolve_anchor(
-        delivered_on, letter_date, letter_date_found
-    )
     posting = POSTING_NOTE if submission else ""
     deadlines = []
-    for start, kind, payload in chosen:
+    for start, end, kind, payload in chosen:
         source = _sentence_at(spans, start) or text
         if kind == "explicit_date":
             due, moved = roll_to_working_day(payload)
@@ -597,15 +627,19 @@ def find_deadlines(text, spans, delivered_on, letter_date, letter_date_found, to
             })
             continue
         count, unit = payload
+        origin = "letter_date" if _starts_on_letter_date(text, start, end, source) else "delivery"
+        anchor, counted_from, anchor_note = _anchor_for_period(
+            origin, count, unit, delivered_on, letter_date, letter_date_found
+        )
         if anchor is None:
             deadlines.append({
                 "source_text": source,
                 "kind": "relative_period",
                 "due_date": None,
-                "counted_from": "unknown",
+                "counted_from": counted_from,
                 "moved_because": None,
                 "days_left": None,
-                "note": _join_note(COUNTED_FROM_RECEIPT, posting),
+                "note": anchor_note,
             })
             continue
         raw_due = add_period(anchor, count, unit)
@@ -619,7 +653,24 @@ def find_deadlines(text, spans, delivered_on, letter_date, letter_date_found, to
             "days_left": (due - today).days,
             "note": _join_note(anchor_note, posting),
         })
-    return deadlines
+    return _dedupe_deadlines(deadlines)
+
+
+def _dedupe_deadlines(deadlines):
+    """Drop a later deadline that repeats the same sentence or the same due date and kind."""
+    kept = []
+    seen_sources = set()
+    seen_due = set()
+    for item in deadlines:
+        source = re.sub(r"\s+", " ", item.get("source_text") or "").strip().lower()
+        due_key = (item.get("kind"), item.get("due_date"))
+        if (source and source in seen_sources) or due_key in seen_due:
+            continue
+        if source:
+            seen_sources.add(source)
+        seen_due.add(due_key)
+        kept.append(item)
+    return kept
 
 
 def _period_in_text(fragment):

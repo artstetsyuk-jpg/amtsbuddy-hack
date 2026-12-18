@@ -108,6 +108,27 @@ def test_requested_documents_against_vault():
     assert "passport" in result["vault_check"]["have"]
 
 
+def test_parking_fine_without_delivery_date_is_not_passed():
+    text = (
+        "Wien, 27.11.2026\n"
+        "Strafverfügung. Geldstrafe EUR 60,00. Ersatzfreiheitsstrafe 12 Stunden. "
+        "Zahlungsfrist zwei Wochen ab Zustellung.\n"
+        "Rechtsmittelbelehrung: Sie haben das Recht, gegen diese Strafverfügung "
+        "binnen zwei Wochen nach Zustellung schriftlich Einspruch zu erheben."
+    )
+    result = decode_letter(text, today=TODAY)
+    assert len(result["deadlines"]) == 1
+    deadline = result["deadlines"][0]
+    assert deadline["due_date"] is None
+    assert deadline["days_left"] is None
+    assert deadline["note"] == (
+        "2 weeks from the day you received the letter "
+        "– tell me that date and I'll calculate the exact deadline."
+    )
+    assert not any("passed" in flag.lower() for flag in result["red_flags"])
+    assert "passed" not in result["plain_summary"].lower()
+
+
 def test_empty_and_unrelated_text_are_low_confidence():
     for text in ("", "   ", "Banana bread needs flour, sugar and butter."):
         result = decode_letter(text, today=TODAY)
