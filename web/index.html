@@ -490,7 +490,7 @@
       residence_permit: "residence permit"
     };
     const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-    const state = { demo: false, profile: {}, steps: [], letters: [], messages: [], activity: [], today: "", busy: false, checkStatus: "", caseHidden: false, notice: null, scam: null };
+    const state = { demo: false, profile: {}, steps: [], letters: [], messages: [], activity: [], today: "", busy: false, checkStatus: "", caseHidden: false, notice: null, scam: null, selectedId: null, activeId: null, renewal: null };
     const fileInput = document.getElementById("file");
 
     function themeName() {
@@ -563,11 +563,21 @@
       state.pack = plan.pack || null;
       state.notice = plan.notice || null;
       state.scam = plan.scam || null;
+      state.activeId = plan.active_letter_id || null;
+      state.renewal = plan.renewal || null;
+      if (state.selectedId && !state.letters.some(function (letter) { return letter.id === state.selectedId; })) {
+        state.selectedId = null;
+      }
       state.activity = Array.isArray(activity.items) ? activity.items : [];
       state.today = plan.today || "";
       render();
     }
     function letterCase() {
+      const id = state.selectedId || state.activeId;
+      if (id) {
+        const found = state.letters.find(function (letter) { return letter.id === id; });
+        if (found) return found;
+      }
       return state.letters.length ? state.letters[state.letters.length - 1] : null;
     }
     function dayCount(step, letter) {
@@ -614,18 +624,36 @@
       const box = document.getElementById("cases");
       box.replaceChildren();
       const letter = letterCase();
-      const rows = state.steps.filter(function (step) {
-        return step.status !== "done" || (letter && letter.step_id === step.id);
-      });
-      rows.forEach(function (step) {
+      const linked = {};
+      state.letters.forEach(function (item) {
+        if (item.step_id) linked[item.step_id] = true;
         const button = document.createElement("button");
         button.type = "button";
         button.className = "case-line";
-        if (letter && letter.step_id === step.id) button.classList.add("active");
+        if (letter && letter.id === item.id && !(state.scam && !state.selectedId)) button.classList.add("active");
+        const title = document.createElement("span");
+        title.textContent = textOf(item.case_name || item.sender || item.title || "Letter");
+        const meta = document.createElement("span");
+        const when = textOf(item.when || item.due || item.relative);
+        meta.className = "meta" + (when ? " soon" : "");
+        meta.textContent = when || "To do";
+        button.append(title, meta);
+        button.addEventListener("click", function () {
+          state.selectedId = item.id;
+          state.caseHidden = false;
+          render();
+        });
+        box.append(button);
+      });
+      state.steps.forEach(function (step) {
+        if (step.status === "done" || linked[step.id] || String(step.id || "").indexOf("letter-") === 0) return;
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "case-line";
         const title = document.createElement("span");
         title.textContent = CASE_NAMES[step.id] || pretty(step.title || "Case");
         const meta = document.createElement("span");
-        const mark = badge(step, letter);
+        const mark = badge(step, null);
         meta.className = "meta" + (mark.soon ? " soon" : "");
         meta.textContent = mark.text;
         button.append(title, meta);
@@ -649,6 +677,21 @@
         box.append(line);
       });
     }
+    function appendRich(parent, value) {
+      const source = pretty(value);
+      const pattern = /\*\*(.+?)\*\*/g;
+      let last = 0;
+      let match = pattern.exec(source);
+      while (match) {
+        if (match.index > last) parent.append(document.createTextNode(source.slice(last, match.index)));
+        const strong = document.createElement("strong");
+        strong.textContent = match[1];
+        parent.append(strong);
+        last = match.index + match[0].length;
+        match = pattern.exec(source);
+      }
+      if (last < source.length) parent.append(document.createTextNode(source.slice(last)));
+    }
     function paintLog() {
       const log = document.getElementById("log");
       log.replaceChildren();
@@ -669,7 +712,7 @@
         } else if (mine) {
           const bubble = document.createElement("p");
           bubble.className = "bubble body";
-          bubble.textContent = pretty(message.content);
+          appendRich(bubble, message.content);
           row.append(bubble);
         } else {
           const stack = document.createElement("div");
@@ -678,12 +721,12 @@
           actions.slice(0, 2).forEach(function (action) {
             const line = document.createElement("p");
             line.className = "action-line";
-            line.textContent = pretty(action);
+            appendRich(line, action);
             stack.append(line);
           });
           const body = document.createElement("p");
           body.className = "body";
-          body.textContent = pretty(message.content);
+          appendRich(body, message.content);
           stack.append(body);
           row.append(stack);
         }
@@ -701,7 +744,7 @@
       const card = document.getElementById("case-card");
       card.replaceChildren();
       card.classList.remove("scam");
-      if (state.scam) {
+      if (state.scam && !state.selectedId) {
         paintScam(card);
         return;
       }
@@ -727,7 +770,8 @@
       sub.textContent = bits.join(", ");
       card.append(days, title, sub);
 
-      const ready = paintCheck(card, state.preflight);
+      const check = (state.renewal && state.renewal.preflight) || state.preflight;
+      const ready = paintCheck(card, check);
 
       if ((letter.total || 0) > 0) {
       const head = document.createElement("div");
@@ -751,7 +795,7 @@
       });
       }
 
-      const mail = state.mail;
+      const mail = (state.renewal && state.renewal.mail) || state.mail;
       const hasDraft = Boolean(mail && textOf(mail.body).trim());
       if (!hasDraft) {
         const wait = document.createElement("p");
@@ -786,7 +830,8 @@
         note.textContent = "You check it first. Nothing is sent without you.";
         card.append(draft, review, note);
       }
-      if (ready && state.pack && state.pack.available) {
+      const pack = (state.renewal && state.renewal.pack) || state.pack;
+      if (ready && pack && pack.available) {
         const download = document.createElement("a");
         download.className = "download";
         download.href = "/api/pack";
@@ -811,9 +856,9 @@
       card.append(line);
     }
     function paintNotice(card, letter) {
-      const notice = state.notice || {};
+      const notice = letter.notice || state.notice || {};
       const title = document.createElement("h2");
-      title.textContent = textOf(notice.sender || letter.title || "Letter");
+      title.textContent = textOf(notice.sender || letter.sender || letter.title || "Letter");
       card.append(title);
       addLine(card, "sub", notice.wants);
       if (notice.amount) addLine(card, "sub", notice.amount + " €");
@@ -974,6 +1019,7 @@
         if (Array.isArray(data.messages) && data.messages.length) state.messages = data.messages;
         state.demo = Boolean(data.demo || state.demo);
         state.caseHidden = false;
+        state.selectedId = null;
         await loadAll();
       } catch (err) {
         setError(err.message);
@@ -1006,6 +1052,7 @@
       try {
         await api("/api/demo/reset", { method: "POST" });
         state.caseHidden = false;
+        state.selectedId = null;
         await loadAll();
       } catch (err) {
         setError(err.message);

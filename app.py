@@ -528,32 +528,51 @@ def _present_letter(letter, vault, today, steps, profile):
         if step.get("letter_id") and step.get("letter_id") == letter.get("id"):
             step_id = step.get("id")
             break
-    if step_id is None:
-        for step in steps:
-            if step.get("id") == "residence_permit_renewal":
-                step_id = step.get("id")
-                break
     have_count = sum(1 for row in rows if row["have"])
     renewal = _ma35_renewal_letter(letter)
+    decode = _decode_saved_letter(letter, vault)
+    notice = _notice_from_decode(decode) if decode else None
+    sender = ""
+    if notice and notice.get("sender"):
+        sender = notice["sender"]
+    elif letter.get("sender"):
+        sender = str(letter.get("sender"))
     if renewal:
         title = "Residence permit renewal"
-    elif letter.get("sender"):
-        title = str(letter.get("sender")) + " letter"
+        case_name = sender or "MA 35"
+    elif sender:
+        title = sender
+        case_name = sender
     else:
         title = "Letter"
+        case_name = "Letter"
+    due = ""
+    relative = ""
+    if notice:
+        due = notice.get("deadline") or ""
+        relative = notice.get("relative") or ""
+    if not due:
+        due = _spoken_date(letter.get("deadline"), today)
+    deadline_value = letter.get("deadline")
+    if not deadline_value and decode and isinstance(decode.get("most_urgent"), dict):
+        deadline_value = decode["most_urgent"].get("due_date")
     return {
         "id": letter.get("id"),
-        "sender": letter.get("sender") or "Office",
+        "sender": sender,
         "title": title,
+        "case_name": case_name,
         "step_id": step_id,
-        "due": _spoken_date(letter.get("deadline"), today),
-        "days_left": _days_between(letter.get("deadline"), today),
+        "due": due,
+        "relative": relative,
+        "when": due or relative,
+        "days_left": _days_between(deadline_value, today),
         "reference_number": letter.get("reference_number") or "",
         "rows": rows,
         "have_count": have_count,
         "total": len(rows),
         "draft": _draft(letter, profile),
         "ma35": renewal,
+        "notice": None if renewal else notice,
     }
 
 
@@ -565,22 +584,30 @@ def _decorate(payload):
         vault = _active_vault()
         profile = payload.get("profile") or {}
         steps = payload.get("steps") or []
-        raw_letters = list(payload.get("letters") or [])
+        raw_letters = _unique_letters(payload.get("letters") or [])
         payload["letters"] = [
             _present_letter(letter, vault, today, steps, profile)
             for letter in raw_letters
         ]
-        latest = raw_letters[-1] if raw_letters else None
-        if latest and _ma35_renewal_letter(latest):
-            payload["preflight"] = _stored_preflight()
-            payload["mail"] = _stored_draft()
-            payload["pack"] = _stored_pack()
+        active = _active_letter(raw_letters)
+        payload["active_letter_id"] = active.get("id") if active else None
+        renewal_open = any(_ma35_renewal_letter(letter) for letter in raw_letters)
+        payload["renewal"] = {
+            "preflight": _stored_preflight() if renewal_open else None,
+            "mail": _stored_draft() if renewal_open else None,
+            "pack": _stored_pack() if renewal_open else None,
+        }
+        if active and _ma35_renewal_letter(active):
+            payload["preflight"] = payload["renewal"]["preflight"]
+            payload["mail"] = payload["renewal"]["mail"]
+            payload["pack"] = payload["renewal"]["pack"]
             payload["notice"] = None
         else:
             payload["preflight"] = None
             payload["mail"] = None
             payload["pack"] = None
-            payload["notice"] = _stored_notice()
+            shown = next((item for item in payload["letters"] if item.get("id") == payload["active_letter_id"]), None)
+            payload["notice"] = (shown or {}).get("notice")
         payload["scam"] = _stored_scam()
     except Exception:
         log.error("could not prepare the case")
@@ -621,14 +648,55 @@ def _relative_deadline(decode):
     return ""
 
 
-def _stored_notice():
-    """Facts from the last decoded letter. Empty fields stay empty."""
+def _unique_letters(letters):
+    """The same letter uploaded twice stays one case."""
+    seen = set()
+    unique = []
+    for letter in reversed(list(letters or [])):
+        text = " ".join(str(letter.get("raw_text") or letter.get("text") or "").split())
+        key = text or str(letter.get("reference_number") or letter.get("id") or "")
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        unique.append(letter)
+    unique.reverse()
+    return unique
+
+
+def _active_letter(letters):
+    """A document upload returns to the open MA 35 renewal. A letter selects itself."""
+    if not letters:
+        return None
     try:
         from agent import storage
-        decode = storage.get_state().get("last_decode")
+        upload = storage.get_state().get("last_upload")
     except Exception:
-        log.error("decoded letter could not be read")
+        upload = None
+    if isinstance(upload, dict) and upload.get("type") and upload.get("type") != "official_letter":
+        for letter in reversed(letters):
+            if _ma35_renewal_letter(letter):
+                return letter
+    return letters[-1]
+
+
+def _decode_saved_letter(letter, vault):
+    text = letter.get("raw_text") or letter.get("text") or ""
+    if not str(text).strip():
         return None
+    try:
+        from agent import letter_decoder
+        return letter_decoder.run_tool({
+            "text": text,
+            "letter_date": letter.get("letter_date") or letter.get("date"),
+            "vault_doc_types": [doc.get("type") for doc in vault or []],
+        })
+    except Exception:
+        log.error("saved letter could not be decoded")
+        return None
+
+
+def _notice_from_decode(decode):
+    """Facts from one decoded letter. Empty fields stay empty."""
     if not isinstance(decode, dict):
         return None
     urgent = decode.get("most_urgent") if isinstance(decode.get("most_urgent"), dict) else {}
@@ -649,6 +717,17 @@ def _stored_notice():
         "relative": "" if due else _relative_deadline(decode),
         "next_step": decode.get("next_step") or "",
     }
+
+
+def _stored_notice():
+    """Facts from the last decoded letter. Empty fields stay empty."""
+    try:
+        from agent import storage
+        decode = storage.get_state().get("last_decode")
+    except Exception:
+        log.error("decoded letter could not be read")
+        return None
+    return _notice_from_decode(decode)
 
 
 def _stored_scam():
@@ -709,15 +788,59 @@ def _stored_draft():
         from agent import storage
         saved = storage.get_state().get("last_draft")
         if isinstance(saved, dict):
-            return {
+            draft = {
                 "to": saved.get("to") or "",
                 "subject": saved.get("subject") or "",
                 "body": saved.get("body") or "",
                 "attachments": list(saved.get("attachments") or []),
             }
+            return _draft_for_renewal(draft)
     except Exception:
         log.error("draft could not be read")
     return None
+
+
+def _draft_for_renewal(draft):
+    """Keep the MA 35 reply on the renewal letter, even if another letter arrived later."""
+    letter = None
+    try:
+        from agent import storage
+        for item in reversed(storage.list_letters() or []):
+            if _ma35_renewal_letter(item):
+                letter = item
+                break
+    except Exception:
+        log.error("renewal letter could not be read")
+        return draft
+    reference = (letter or {}).get("reference_number") or ""
+    blob = (draft.get("subject") or "") + "\n" + (draft.get("body") or "")
+    if not letter or not reference or reference in blob:
+        return draft
+    try:
+        from agent import gmail
+        from agent import storage
+        profile = storage.get_profile()
+        name, dob, address = gmail._person(profile)
+        attached, _missing = gmail._attachments(letter, None)
+        pack = storage.get_state().get("last_pack")
+        if isinstance(pack, dict) and pack.get("pdf_path"):
+            attached.append({
+                "type": "submission_pack",
+                "label": Path(pack["pdf_path"]).name,
+                "english": "submission pack",
+                "file_path": pack["pdf_path"],
+            })
+        return {
+            "to": gmail._recipient(letter, None),
+            "subject": gmail._subject(reference, name, "Nachreichung von Unterlagen"),
+            "body": gmail._german_body(
+                letter, name, dob, address, reference, "Nachreichung von Unterlagen", attached
+            ),
+            "attachments": [item.get("type") for item in attached],
+        }
+    except Exception:
+        log.error("renewal draft could not be rebuilt")
+        return draft
 
 
 def _refresh_preflight():
