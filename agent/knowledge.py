@@ -484,6 +484,8 @@ def apply_auto_rules(plan):
             continue
         if status == "done":
             continue
+        if status == "slot_found":
+            continue
         if not missing:
             step["status"] = "docs_ready"
             step["waiting_question"] = None

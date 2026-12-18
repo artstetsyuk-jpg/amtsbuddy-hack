@@ -1,5 +1,6 @@
 """Tools the agent can call. Each one has a function and a JSON schema."""
 
+from agent import booking
 from agent import gmail
 from agent import intake
 from agent import knowledge
@@ -205,6 +206,22 @@ TOOLS = [
     {
         "type": "function",
         "function": {
+            "name": "find_appointment",
+            "description": "Fill the ID Austria booking form and read the earliest slots. Never presses Book.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "person_id": {"type": "string"},
+                    "station": {"type": "string"},
+                },
+                "required": ["person_id"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "save_gmail_draft",
             "description": "Save a finished draft into the Gmail Drafts folder over IMAP. Does not send it.",
             "parameters": {
@@ -391,4 +408,6 @@ def run_tool(name, args):
         )
     if name == "save_gmail_draft":
         return gmail.save_gmail_draft(args)
+    if name == "find_appointment":
+        return booking.find_appointment(args.get("person_id"), station=args.get("station"))
     return {"error": f"unknown tool: {name}"}

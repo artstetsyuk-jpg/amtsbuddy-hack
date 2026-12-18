@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>ID Austria booking fixture</title></head>
+<body>
+<form>
+  <label for="state">State</label>
+  <select id="state"><option>Wien</option></select>
+  <label for="topic">Topic</label>
+  <select id="topic">
+    <option>ID Austria – Registration</option>
+  </select>
+  <label for="location">Location</label>
+  <select id="location">
+    <option>Landespolizeidirektion Wien Polizeikommissariat Floridsdorf</option>
+    <option>Landespolizeidirektion Wien Polizeikommissariat Josefstadt</option>
+  </select>
+  <label for="people">Number of people</label>
+  <select id="people"><option>1</option></select>
+  <label for="last">Last name</label><input id="last">
+  <label for="first">First name</label><input id="first">
+  <label for="dob">Date of birth</label><input id="dob">
+  <label for="phone">Phone</label><input id="phone">
+  <label for="email">Email</label><input id="email">
+  <label for="address">Address</label><input id="address">
+  <button type="button" id="show">Show available appointments</button>
+</form>
+<table id="slots" hidden>
+  <tr><td>25.05.2027 10:00</td><td><button type="button" onclick="window.booked = true">Book appointment</button></td></tr>
+  <tr><td>25.05.2027 08:15</td><td><button type="button" onclick="window.booked = true">Book appointment</button></td></tr>
+  <tr><td>26.05.2027 09:00</td><td><button type="button" onclick="window.booked = true">Book appointment</button></td></tr>
+  <tr><td>01.06.2027 08:00</td><td><button type="button" onclick="window.booked = true">Book appointment</button></td></tr>
+</table>
+<script>
+  window.booked = false;
+  document.getElementById("show").addEventListener("click", function () {
+    document.getElementById("slots").hidden = false;
+  });
+</script>
+</body>
+</html>
