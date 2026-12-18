@@ -166,6 +166,22 @@ class _FakeImap:
         return "OK", []
 
 
+def test_cleanup_failure_keeps_the_saved_draft(monkeypatch, caplog):
+    monkeypatch.setattr(gmail, "_append_draft", lambda raw: {"ok": True, "folder": gmail.DRAFTS_FOLDER})
+
+    def broken(case_number):
+        raise RuntimeError("imap cleanup failed")
+
+    monkeypatch.setattr(gmail, "_drop_older_drafts", broken)
+    with caplog.at_level("ERROR"):
+        saved = gmail.save_gmail_draft({
+            "subject": "GZ MA35-9/2814467-2026 – Nachreichung",
+            "body": "hello",
+        })
+    assert saved["ok"] is True
+    assert "imap cleanup failed" in caplog.text
+
+
 def test_only_our_older_draft_for_the_same_case_is_deleted(monkeypatch):
     older = EmailMessage()
     older["Subject"] = "GZ MA35-9/2814467-2026 – Nachreichung, Olena Kovalenko"

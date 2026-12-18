@@ -1,5 +1,6 @@
 """Formal German drafts. Saved to Gmail Drafts over IMAP. Nothing here sends mail."""
 
+import logging
 import mimetypes
 from email.message import EmailMessage
 from pathlib import Path
@@ -9,6 +10,7 @@ from agent import knowledge
 from agent import storage
 
 DRAFTS_FOLDER = "[Gmail]/Drafts"
+log = logging.getLogger(__name__)
 
 
 def draft_email(step_id=None, letter_id=None, purpose="", extra_files=None):
@@ -77,7 +79,10 @@ def save_gmail_draft(draft):
         message.add_attachment(path.read_bytes(), maintype=maintype, subtype=subtype, filename=path.name)
     saved = _append_draft(message.as_bytes())
     if saved.get("ok"):
-        _drop_older_drafts(_case_number(draft.get("subject") or ""))
+        try:
+            _drop_older_drafts(_case_number(draft.get("subject") or ""))
+        except Exception:
+            log.exception("could not remove the older draft")
     return saved
 
 
