@@ -1,5 +1,6 @@
 """Tools the agent can call. Each one has a function and a JSON schema."""
 
+from agent import gmail
 from agent import intake
 from agent import knowledge
 from agent import storage
@@ -184,6 +185,40 @@ TOOLS = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "draft_email",
+            "description": "Write a formal German email draft for a step or letter. Does not send it.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "step_id": {"type": "string"},
+                    "letter_id": {"type": "string"},
+                    "purpose": {"type": "string"},
+                },
+                "required": ["purpose"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "save_gmail_draft",
+            "description": "Save a finished draft into the Gmail Drafts folder over IMAP. Does not send it.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "to": {"type": "string"},
+                    "subject": {"type": "string"},
+                    "body": {"type": "string"},
+                },
+                "required": ["subject", "body"],
+                "additionalProperties": False,
+            },
+        },
+    },
 ]
 
 
@@ -348,4 +383,12 @@ def run_tool(name, args):
         return intake.classify_document(args.get("text") or "")
     if name == "receive_file":
         return intake.receive_file(args.get("path"))
+    if name == "draft_email":
+        return gmail.draft_email(
+            step_id=args.get("step_id"),
+            letter_id=args.get("letter_id"),
+            purpose=args.get("purpose") or "",
+        )
+    if name == "save_gmail_draft":
+        return gmail.save_gmail_draft(args)
     return {"error": f"unknown tool: {name}"}
