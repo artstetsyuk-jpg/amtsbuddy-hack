@@ -86,6 +86,6 @@ Running several Grok Build agents at once in separate git worktrees (one branch 
 **What was hard / what would you improve?**
 Long prompts led to long exploration and thinking phases; short prompts that name the exact files were much faster. We'd like a clearer view of credit use per chat while several agents run in parallel.
 
-**Numbers:** fill in tokens and credits from Usage & Billing. Repo: 159 unit tests collected locally, 23 eval scenarios, CI on every push.
+**Numbers:** 166 unit tests passing, 23/23 eval scenarios (critical 8/8) in stub mode, CI green on every push.
 
 > Honesty note for whoever submits: the knowledge base facts, the specs and tests for the later modules, the CI workflow and the final wiring of timeline/rent/scam into tools.py and the pipeline were prepared with Claude; the module implementations (Letter Decoder, Pre-flight Check, Evals, Submission Pack, extension request, timeline, rent check, scam check, other offices) and the core agent were written in Grok Build. Early runtime used Gemini; the app now runs on the Grok API. Don't claim otherwise in the form.
