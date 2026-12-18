@@ -75,12 +75,19 @@ def lookup_facts(topic=None, query=None, citizenship=None, nationality=None, lim
     return [fact for _, fact in scored[:limit]]
 
 
+def _unconfirmed(fact):
+    return fact.get("confidence") == "check"
+
+
 def format_fact(fact):
-    """One short, sourced line for a chat reply."""
+    """One short, sourced line for a chat reply. Unconfirmed facts are not stated as true."""
     line = fact["fact"]
     if fact.get("action"):
         line += " " + fact["action"]
-    return f"{line} (Source: {fact['sources'][0]}, checked {fact['checked_on']})"
+    line = f"{line} (Source: {fact['sources'][0]}, checked {fact['checked_on']})"
+    if _unconfirmed(fact):
+        return "Unconfirmed, do not state this as true: " + line
+    return line
 
 
 def stale_facts(year):
@@ -120,10 +127,23 @@ def run_tool(args, profile=None):
     )
     if not facts:
         return {"facts": [], "note": "No verified fact found. Say you are not sure and link https://www.oesterreich.gv.at."}
-    return {
-        "facts": [
-            {"id": f["id"], "fact": f["fact"], "action": f.get("action", ""), "consequence": f.get("consequence", ""),
-             "source": f["sources"][0], "checked_on": f["checked_on"], "valid_for": f["valid_for"]}
-            for f in facts
-        ]
-    }
+    confirmed = []
+    unconfirmed = []
+    for fact in facts:
+        item = {
+            "id": fact["id"],
+            "fact": fact["fact"],
+            "action": fact.get("action", ""),
+            "consequence": fact.get("consequence", ""),
+            "source": fact["sources"][0],
+            "checked_on": fact["checked_on"],
+            "valid_for": fact["valid_for"],
+        }
+        if _unconfirmed(fact):
+            item["confirmed"] = False
+            item["note"] = "Unconfirmed. Do not state this as true."
+            unconfirmed.append(item)
+        else:
+            item["confirmed"] = True
+            confirmed.append(item)
+    return {"facts": confirmed, "unconfirmed": unconfirmed}
