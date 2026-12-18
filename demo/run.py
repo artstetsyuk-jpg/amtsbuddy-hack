@@ -93,6 +93,8 @@ def explain_call(messages, tool_defs=None):
         if message.get("role") == "user":
             text = message.get("content") or ""
             break
+    if not isinstance(text, str):
+        return {"role": "assistant", "content": "photo"}
     try:
         from agent import prompts
         prompt = (prompts.SYSTEM_PROMPT or "").strip()
