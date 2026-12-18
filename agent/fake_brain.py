@@ -68,8 +68,11 @@ def _reply_for(text):
             ["Stopped before booking"],
         )
 
-    if any(word in lowered for word in ("send", "e-mail", "email")) or "reply in german" in lowered or "write a reply" in lowered:
+    if any(word in lowered for word in ("send", "e-mail", "email")):
         return _send_reply(letter), ["Did not send an email"]
+
+    if "reply in german" in lowered or "write a reply" in lowered:
+        return _german_reply(letter), ["Opened the German draft"]
 
     if "missing" in lowered:
         return _missing_reply(letter), ["Checked the documents against the letter"]
@@ -82,7 +85,7 @@ def _reply_for(text):
 
     if not steps and not letter:
         return (
-            "The plan is empty. Press Reset demo to load Olena's sample papers, or drop a letter here. Nothing is sent.",
+            "The plan is empty. Press Reset demo to load Olena's sample papers, or drop a letter here.",
             ["No demo person is loaded yet"],
         )
 
@@ -132,7 +135,7 @@ def _letter_reply(letter):
     if missing:
         third = "You already have " + str(len(have)) + ". Send me the other " + str(len(missing)) + " and I'll finish the reply."
     else:
-        third = "All of them are in. The German draft is ready to review. Nothing is sent yet."
+        third = "All 5 documents are here. Your reply is ready to review."
     return " ".join((first, second, third))
 
 
@@ -141,26 +144,29 @@ def _missing_reply(letter):
         return "Upload the letter first. Then I can say what is still missing."
     have, missing = _split(letter)
     if not missing:
-        return "Nothing from the letter is missing. The German draft is ready to review. Nothing is sent yet."
+        return "Nothing from the letter is missing. The German draft is ready to review."
     return (
         "You still need " + _names(missing) + ". "
         + str(len(have)) + " of " + str(len(have) + len(missing)) + " are already in."
     )
 
 
+def _german_reply(letter):
+    if not letter:
+        return "There is no draft yet. Upload the letter first."
+    ref = letter.get("reference_number") or ""
+    if ref:
+        return "The German draft is in the case, with Geschäftszahl " + str(ref) + ". Open Review and send to read it."
+    return "The German draft is in the case. Open Review and send to read it."
+
+
 def _send_reply(letter):
     if not letter:
         return "There is no draft yet. Upload the letter first. Nothing was sent."
     emails = letter.get("reply_emails") or []
-    ref = letter.get("reference_number") or ""
     if emails:
         return "The letter prints " + ", ".join(emails) + ". Nothing was sent."
-    if ref:
-        return (
-            "The German draft is in the case, with Geschäftszahl " + str(ref) + ". "
-            "Nothing was sent. The letter has no email address printed on it."
-        )
-    return "The German draft is in the case. Nothing was sent. The letter has no email address printed on it."
+    return "The letter has no email address printed on it. Nothing was sent."
 
 
 def _plan_reply(steps, letter):
@@ -174,4 +180,4 @@ def _plan_reply(steps, letter):
         line = "Still open: " + ", ".join(names[:-1]) + " and " + names[-1] + "."
     if letter and letter.get("deadline"):
         line += " The letter wants an answer by " + _spoken(letter.get("deadline")) + "."
-    return line + " Nothing is sent or booked."
+    return line

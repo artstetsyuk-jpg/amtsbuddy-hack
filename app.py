@@ -286,15 +286,9 @@ _LABELS = {
     "residence_permit": "Residence permit",
     "photo": "Passport photo",
     "meldebestaetigung": "Registration confirmation",
-    "meldezettel": "Registration form",
+    "meldezettel": "Registration confirmation",
+    "meldezettel_form": "Registration form",
     "official_letter": "Letter",
-}
-_PROOF_PHRASES = {
-    "study_success": ("Studienerfolgsnachweis",),
-    "enrolment_confirmation": ("Studienbestätigung", "Confirmation of enrolment"),
-    "financial_proof": ("Kontoauszug",),
-    "health_insurance": ("Krankenversicherung",),
-    "rental_contract": ("Mietvertrag",),
 }
 _TEXT_CACHE = {}
 
@@ -337,52 +331,93 @@ def _text_of(path):
     return text
 
 
+# The document's own heading, not a word that happens to appear in a field.
+_HEADINGS = (
+    ("official_letter", ("aufforderung zur nachreichung",)),
+    ("study_success", ("studienerfolgsnachweis",)),
+    ("enrolment_confirmation", ("studienbestätigung", "confirmation of enrolment")),
+    ("financial_proof", ("kontoauszug",)),
+    ("rental_contract", ("mietvertrag",)),
+    ("meldezettel", ("bestätigung der meldung",)),
+    ("health_insurance", ("versicherungsbestätigung",)),
+    ("residence_permit", ("aufenthaltstitel",)),
+    ("passport", ("passport",)),
+)
+
+
+def _heading_zone(text):
+    """Lines that name the document, stopping when the body starts."""
+    lines = []
+    for raw in (text or "").splitlines():
+        line = " ".join(raw.split())
+        if not line:
+            continue
+        lowered = line.lower()
+        if lowered.startswith("es wird bestätigt") or lowered.startswith("sehr geehrte"):
+            break
+        if len(line) > 160:
+            break
+        lines.append(line)
+    return lines
+
+
+def _recognize(text):
+    """Return the document type from its title, or None when the title is not clear."""
+    blob = " ".join(_heading_zone(text)).lower()
+    if not blob:
+        return None
+    found = []
+    for kind, phrases in _HEADINGS:
+        if any(phrase in blob for phrase in phrases):
+            found.append(kind)
+    if "official_letter" in found:
+        return "official_letter"
+    if len(found) == 1:
+        return found[0]
+    return None
+
+
 def _vault_has(doc_type, vault):
-    phrases = _PROOF_PHRASES.get(doc_type) or ()
     for doc in vault:
         if doc.get("replaced") or doc.get("type") == "official_letter":
             continue
         if doc.get("type") == doc_type:
             return True
-        if not phrases:
-            continue
-        text = _text_of(doc.get("file_path") or "")
-        if "Geschäftszahl" in text or "Geschaeftszahl" in text:
-            continue
-        if any(phrase in text for phrase in phrases):
-            return True
     return False
 
 
-def _correct_study_success(path, text):
-    """The reader treats this PDF as a residence permit because it mentions that permit.
+def _already_had(kind, path):
+    path_text = str(path)
+    return any(
+        doc.get("type") == kind
+        and not doc.get("replaced")
+        and doc.get("file_path") != path_text
+        for doc in _active_vault()
+    )
 
-    The file itself is the ECTS record, so the website files it under that name.
-    """
-    if "Studienerfolgsnachweis" not in (text or ""):
-        return False
+
+def _retitle(path, kind):
+    """Store the file under the title we recognised, and undo a wrong label."""
     from agent import storage
     path_text = str(path)
+    label = _LABELS.get(kind, "Document")
+    touched = [doc for doc in storage.list_documents() if doc.get("file_path") == path_text]
+    wrong_types = {doc.get("type") for doc in touched if doc.get("type") != kind}
+    if touched:
+        for doc in touched:
+            storage.update_document(doc["id"], type=kind, replaced=False, title=label)
+    else:
+        storage.add_document(kind, label, path_text, summary=label)
+    if not wrong_types:
+        return
     for doc in storage.list_documents():
-        same_file = doc.get("file_path") == path_text
-        if doc.get("type") == "residence_permit" and same_file:
-            storage.update_document(doc["id"], replaced=True)
-        elif doc.get("type") == "residence_permit" and doc.get("replaced") and not same_file:
-            storage.update_document(doc["id"], replaced=False)
-    already = any(
-        doc.get("type") == "study_success"
-        and not doc.get("replaced")
-        and doc.get("file_path") == path_text
-        for doc in storage.list_documents()
-    )
-    if not already:
-        storage.add_document(
-            "study_success",
-            "Proof of 16 ECTS",
-            path_text,
-            summary="Studienerfolgsnachweis",
-        )
-    return True
+        if doc.get("file_path") == path_text or not doc.get("replaced"):
+            continue
+        if doc.get("type") not in wrong_types:
+            continue
+        other = _recognize(_text_of(doc.get("file_path") or ""))
+        if other:
+            storage.update_document(doc["id"], type=other, replaced=False, title=_LABELS.get(other, "Document"))
 
 
 def _refresh_rules():
@@ -408,9 +443,9 @@ def _spoken_letter():
         from agent import storage
         letters = storage.list_letters()
     except Exception:
-        return "The file is saved. Nothing was sent."
+        return "The file is saved."
     if not letters:
-        return "The file is saved. Nothing was sent."
+        return "The file is saved."
     letter = letters[-1]
     required = list(letter.get("required_documents") or [])
     vault = _active_vault()
@@ -429,16 +464,48 @@ def _spoken_letter():
             + " and I'll finish the reply."
         )
     else:
-        third = "All of them are in. Review the German draft when you want. Nothing is sent yet."
+        third = "All 5 documents are here. Your reply is ready to review."
     return " ".join((first, second, third))
 
 
-def _spoken_upload(result):
-    kind = result.get("type") or ""
+def _asked_types():
+    try:
+        from agent import storage
+        letters = storage.list_letters()
+    except Exception:
+        letters = []
+    if letters:
+        required = list(letters[-1].get("required_documents") or [])
+        if required:
+            return required
+    return list(_LETTER_ORDER)
+
+
+def _spoken_upload(kind, had):
     if kind == "official_letter":
         return _spoken_letter(), ["Read the letter and checked your documents"]
-    label = _LABELS.get(kind) or "Document"
-    return label + " is now in the case. Nothing was sent.", ["Checked this against the letter"]
+    if not kind:
+        return (
+            "I'm not sure what this file is. What document is it?",
+            ["The title did not say what this is"],
+        )
+    label = _LABELS.get(kind, "Document")
+    asked = _asked_types()
+    if kind not in asked:
+        text = "Saved. MA 35 did not ask for this one."
+        if had:
+            text += " You already had this."
+        return text, ["Read the document title"]
+    if had:
+        return "Saved. You already had this.", ["Read the document title"]
+    vault = _active_vault()
+    have = sum(1 for doc_type in asked if _vault_has(doc_type, vault))
+    if have >= len(asked):
+        return (
+            "All 5 documents are here. Your reply is ready to review.",
+            ["Checked the documents against the letter"],
+        )
+    return label + " is now in the case.", ["Checked this against the letter"]
 
 
 def _draft(letter, profile):
@@ -541,7 +608,7 @@ def _ingest(dest, name, suffix, demo):
             dest,
             name,
             "photo",
-            "Photo saved in the vault. The picture was not read, because this is demo data. Nothing was sent.",
+            "I'm not sure what this picture is. What document is it?",
         )
     receive = _receive_file()
     if receive is None:
@@ -555,13 +622,19 @@ def _ingest(dest, name, suffix, demo):
         return _sample_file(dest, name, suffix)
     result = dict(result)
     text = _text_of(dest) if suffix == ".pdf" else ""
-    if result.get("type") != "official_letter" and _correct_study_success(dest, text):
-        result["type"] = "study_success"
+    kind = _recognize(text)
+    had = _already_had(kind, dest) if kind else False
+    if kind:
+        _retitle(dest, kind)
+        result["type"] = kind
+    elif result.get("type") == "official_letter":
+        kind = "official_letter"
     _refresh_rules()
-    reply, actions = _spoken_upload(result)
+    reply, actions = _spoken_upload(kind, had)
     result["reply"] = reply
     result["actions"] = actions
-    if result.get("type") == "official_letter":
+    if kind == "official_letter" or result.get("type") == "official_letter":
+        result["type"] = "official_letter"
         result["letter"] = True
         sender = str(result.get("sender") or "")
         if "MA 35" in sender or "Magistratsabteilung 35" in text:
@@ -741,9 +814,9 @@ def _set_step(step_id, done):
     if missing:
         return _envelope({"ok": False, "error": "That step is not in the plan."}, status=404)
     if done:
-        text = "You marked “" + title + "” done. Nothing was sent to the office."
+        text = "You marked “" + title + "” done."
     else:
-        text = "Cleared the draft on “" + title + "”. Status is now " + str(status) + ". Nothing was sent or booked."
+        text = "Cleared the draft on “" + title + "”. Status is now " + str(status) + "."
     _say(text)
     return _envelope({"ok": True, "sent": False, "booked": False, "status": status, "message": text})
 
@@ -779,6 +852,9 @@ def _load_olena():
             if receive and path.suffix.lower() == ".pdf":
                 try:
                     receive(str(path))
+                    kind = _recognize(_text_of(path))
+                    if kind and kind != "official_letter":
+                        _retitle(path, kind)
                     continue
                 except Exception:
                     log.error("sample file was stored without intake")
@@ -790,7 +866,7 @@ def _load_olena():
             step.pop("letter_id", None)
         _apply_rules(plan)
     storage.append_activity({
-        "text": "Reset demo: loaded Olena Kovalenko's sample papers. No letter. Nothing was sent or booked.",
+        "text": "Reset demo: loaded Olena Kovalenko's sample papers. No letter.",
         "tool": "reset",
     })
 
