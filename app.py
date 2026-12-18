@@ -7,6 +7,7 @@ function falls back to Olena's sample files and is labelled demo data.
 import importlib
 import json
 import logging
+import tempfile
 import threading
 import uuid
 from contextlib import asynccontextmanager
@@ -200,13 +201,34 @@ async def upload(file: UploadFile = File(...)):
         raise HTTPException(status_code=413, detail="That file is larger than 12 MB.")
     if not _UPLOAD_LOCK.acquire(blocking=False):
         raise HTTPException(status_code=409, detail="Already reading a file.")
-    config.VAULT_DIR.mkdir(parents=True, exist_ok=True)
-    dest = config.VAULT_DIR / (uuid.uuid4().hex + suffix)
-    dest.write_bytes(raw)
     demo = _demo_mode()
+    tmp_path = None
     try:
+        tmp = tempfile.NamedTemporaryFile(suffix=suffix, delete=False)
+        tmp.write(raw)
+        tmp.close()
+        tmp_path = Path(tmp.name)
+        warning = await run_in_threadpool(_upload_scam_warning, tmp_path)
+        if warning:
+            reply = warning.get("reply") or "This looks like a scam, not a real letter."
+            actions = ["Stopped a suspected scam"]
+            _remember_scam_warning(name, reply, actions)
+            return _envelope({
+                "ok": True,
+                "demo": demo,
+                "type": warning.get("type") or "suspected_scam",
+                "letter": False,
+                "reply": reply,
+                "actions": actions,
+                "messages": _recent_messages(),
+            })
+        config.VAULT_DIR.mkdir(parents=True, exist_ok=True)
+        dest = config.VAULT_DIR / (uuid.uuid4().hex + suffix)
+        dest.write_bytes(raw)
         result = await run_in_threadpool(_ingest, dest, name, suffix, demo)
     finally:
+        if tmp_path is not None:
+            tmp_path.unlink(missing_ok=True)
         _UPLOAD_LOCK.release()
     reply = result.get("reply") or result.get("error") or "Saved the file."
     if not isinstance(reply, str):
@@ -763,6 +785,27 @@ def _file_card(name):
         })
     except Exception:
         log.error("could not store the file card")
+
+
+def _upload_scam_warning(path):
+    """Same gate as the upload pipeline: stop a likely scam before anything is saved."""
+    from agent.pipeline import _scam_warning
+    return _scam_warning(str(path))
+
+
+def _remember_scam_warning(name, reply, actions):
+    try:
+        from agent import storage
+        storage.append_message({"role": "user", "content": "Uploaded " + name, "channel": "web"})
+        storage.append_message({
+            "role": "assistant",
+            "content": reply,
+            "channel": "web",
+            "actions": actions,
+        })
+        storage.append_activity({"text": actions[0] if actions else "Stopped a suspected scam", "tool": "upload"})
+    except Exception:
+        log.error("could not store the scam warning in the chat")
 
 
 def _remember_upload(name, reply, actions):
