@@ -39,6 +39,8 @@ def find_appointment(person_id, station=None, start_url=None, headless=False):
     if stored_id and person_id and stored_id != person_id:
         return {"ok": False, "reply": "That person_id does not match the profile."}
     chosen = station or nearest_station(profile)
+    if not chosen or not any(chosen in name or name in chosen for name in knowledge.POLICE_STATIONS):
+        chosen = nearest_station(profile)
     if not chosen:
         return {
             "ok": False,

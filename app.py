@@ -155,7 +155,7 @@ def chat(body: ChatBody):
             from agent.brain import run_agent
         result = run_agent(user_message=message, channel="web")
     except Exception:
-        log.error("chat failed")
+        log.exception("chat failed")
         demo = True
         result = {
             "reply": _CHAT_UNAVAILABLE,
@@ -673,7 +673,7 @@ def _ingest(dest, name, suffix, demo):
         from agent.pipeline import handle_upload
         result = handle_upload(str(dest), channel="web")
     except Exception:
-        log.error("upload pipeline failed")
+        log.exception("upload pipeline failed")
         return _sample_file(dest, name, suffix)
     if not isinstance(result, dict):
         return _sample_file(dest, name, suffix)

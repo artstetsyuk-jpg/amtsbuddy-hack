@@ -263,7 +263,10 @@ def run_agent(user_message=None, event=None, channel="web", max_steps=8, prior_t
                     result = {"message": "already done, do something else"}
                     blocked = True
                 else:
-                    result = tools.run_tool(name, args)
+                    try:
+                        result = tools.run_tool(name, args)
+                    except Exception as exc:
+                        result = {"ok": False, "error": str(exc).splitlines()[0]}
                     seen[signature] = _fingerprint()
                     blocked = False
             if not blocked:
