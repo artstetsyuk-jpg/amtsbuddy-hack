@@ -82,7 +82,11 @@ def test_run_agent_tool_then_text(monkeypatch=None):
         calls["n"] += 1
         assert any(item["function"]["name"] == "get_plan" for item in tool_defs)
         assert messages[0]["content"].startswith("You are AmtsBuddy")
+        assert messages[0]["content"] == prompts.SYSTEM_PROMPT
         assert "Current snapshot:" in messages[1]["content"]
+        first_user = next(item for item in messages if item["role"] == "user")
+        assert first_user["content"].startswith(prompts.SYSTEM_PROMPT.strip())
+        assert first_user["content"].endswith("Hi, what can you do?")
         if calls["n"] == 1:
             return {
                 "role": "assistant",

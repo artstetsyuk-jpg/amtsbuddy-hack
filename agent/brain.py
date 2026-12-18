@@ -142,6 +142,20 @@ def _history_messages():
     return messages
 
 
+def _put_prompt_on_first_user_message(messages):
+    """Gemini's OpenAI endpoint ignores the system role, so the prompt also leads the first user message."""
+    prompt = prompts.SYSTEM_PROMPT.strip()
+    if not prompt:
+        return
+    for message in messages:
+        if message.get("role") != "user":
+            continue
+        content = message.get("content") or ""
+        if not content.startswith(prompt):
+            message["content"] = prompt + "\n\n" + content
+        return
+
+
 def run_agent(user_message=None, event=None, channel="web", max_steps=8):
     messages = [
         {"role": "system", "content": prompts.SYSTEM_PROMPT},
@@ -152,6 +166,7 @@ def run_agent(user_message=None, event=None, channel="web", max_steps=8):
         messages.append({"role": "user", "content": user_message})
     if event:
         messages.append({"role": "user", "content": event})
+    _put_prompt_on_first_user_message(messages)
 
     actions = []
     confirmations = []
