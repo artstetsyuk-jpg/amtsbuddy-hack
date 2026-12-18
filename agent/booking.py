@@ -195,6 +195,8 @@ def _choose_topic(page):
 
 
 def _choose_station(page, station):
+    if _type_station(page, station):
+        return True
     try:
         page.wait_for_function(
             """(station) => [...document.querySelectorAll('select')].some(select =>
@@ -224,6 +226,28 @@ def _choose_station(page, station):
     if chosen is None:
         return False
     chosen.select_option(label=label)
+    return True
+
+
+def _type_station(page, station):
+    """The live location field is an autocomplete, like the topic search."""
+    box = page.locator(
+        "input[type='text']:visible:not([readonly]):not(.tt-hint):not(.schlagwortinput)"
+    )
+    try:
+        box.first.wait_for(state="visible", timeout=6000)
+    except Exception:
+        return False
+    if box.count() < 1:
+        return False
+    box.last.fill(station)
+    label = "Landespolizeidirektion Wien Polizeikommissariat " + station
+    hit = page.get_by_text(label, exact=False)
+    try:
+        hit.first.wait_for(state="visible", timeout=8000)
+    except Exception:
+        return False
+    safe_click(hit.first)
     return True
 
 
@@ -267,6 +291,7 @@ def _fill_id(page, prefix, value):
     if len(visible) != 1:
         return False
     visible[0].fill(str(value))
+    visible[0].press("Tab")
     return True
 
 
