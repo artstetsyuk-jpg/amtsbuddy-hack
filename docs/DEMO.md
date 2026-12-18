@@ -77,6 +77,6 @@ Running several Grok Build agents at once in separate git worktrees (one branch 
 **What was hard / what would you improve?**
 Long prompts led to long exploration and thinking phases (15–20 min per feature); short prompts that name the exact files were much faster. We'd like a clearer view of credit use per chat while several agents run in parallel.
 
-**Numbers (fill in):** ___ chats/agents, ___ files, ___ tests, credits used: ___ of $30.
+**Numbers (Nikol's sessions):** 4 Grok Build feature chats (2 as parallel worktree agents via Multitask), ~9.5M tokens, $6.34 of $30 credits used. Repo after merge: 66 tests + 22 eval scenarios.
 
 > Honesty note for whoever submits: the verified knowledge base facts and the Submission Pack spec/tests were researched and prepared outside Grok Build (with Claude); the code of the Letter Decoder, Pre-flight Check, Evals and Submission Pack implementation was written by Grok Build. Don't claim otherwise in the form.
