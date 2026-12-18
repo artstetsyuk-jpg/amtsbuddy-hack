@@ -46,25 +46,30 @@ Export as MP4 ≤ 100 MB, put it in the shared folder and link it in the README.
 
 **Project name:** AmtsBuddy
 
-**One-liner:** An AI agent that handles Vienna's paperwork for international students: it reads official letters, checks documents against MA 35 rules, drafts the German email and prepares real appointments – and always stops before the last click.
+**One-liner:** An AI agent that gets international students through Vienna's paperwork: it reads official letters (MA 35, tax office, ÖGK, ORF levy, university), checks documents before submission, drafts the German email, asks for more time when a deadline is too close, plans the year ahead, spots fake letters and finds money you may get back – and always stops before the last click.
 
 **Problem:** Every non-EU student in Austria renews their residence permit every year. Letters are in bureaucratic German, deadlines are short, and one missing document triggers a Nachreichung that can add up to 90 days to the decision. MA 35 in Vienna closed over 165,000 cases in 2025.
 
 **What it does:**
-- Website chat; the agent acts on its own on new letters, documents and deadlines.
-- Letter Decoder: deadlines under Austrian procedural law (§ 33 AVG: weekends, holidays, 24 Dec), appeal periods, consequences – rule-based, so these facts can't be hallucinated.
+- Website chat; the agent acts on its own when a letter or document arrives.
+- Scam check: before acting on a letter it checks for signs of a fake (card/TAN requests, Paysafecard, foreign IBAN, non-.gv.at links, look-alike names) and stops before saving or drafting anything.
+- Letter Decoder: real deadlines under Austrian procedural law (§ 33 AVG), appeal periods (incl. one month for tax decisions), consequences, refunds – rule-based, so these facts can't be hallucinated. Works for MA 35, Finanzamt, ÖGK, OBS (ORF levy) and universities.
 - Pre-flight Check: 12 checks against official 2026 rules (e.g. funds 722.58 € × 12, insurance coverage, name and address consistency) before anything is submitted.
-- Verified knowledge base: every rule with an official source link and check date.
+- Extension request (Fristerstreckung): if a deadline is ≤ 7 days away and documents are missing, it drafts the formal German request for more time – never for appeal periods, never with an invented reason.
+- Submission Pack: one ready PDF for the office – German cover letter, list of enclosures, documents in order, every page stamped.
 - Formal German email drafts in Gmail; never sends.
+- Timeline: the person's year of deadlines (renewal window, expiries, university fees, last chance for a tax refund) as an .ics calendar file with reminders.
+- Rent Check: agent fee paid since July 2023, the 25 % fixed-term deduction, Altbau rent above the legal base value – a rough check that never promises money.
+- Verified knowledge base: every rule with an official source link and check date.
 - Real Interior Ministry (BMI) booking system: checks all 13 police stations, fills the form, stops before "Book".
 
-**Safety:** Never sends, pays or books without the person's button press (enforced in code). Never invents email addresses or reference numbers. Demo people are fictional; real slots are never taken with fake data. An eval suite (22 scenarios incl. prompt injection in a letter) plus a static check that no send path exists in the code.
+**Safety:** Never sends, pays or books without the person's button press (enforced in code). Never invents email addresses or reference numbers. Fake letters are stopped before anything is saved. Demo people are fictional; real slots are never taken with fake data. 23 eval scenarios (incl. prompt injection hidden in a letter), a send trap, a static check that no send path exists in the code, and CI that runs all 150+ tests and the evals on every push.
 
-**Tech:** Python, FastAPI + one HTML page, OpenAI-compatible LLM API with native tool calling (runtime model: Gemini Flash Lite; switch to xAI Grok via .env), Gmail IMAP drafts, Playwright for the BMI system.
+**Tech:** Python, FastAPI + one HTML page, Grok via the xAI API (grok-4-1-fast-non-reasoning) with native tool calling, switchable via .env, Gmail IMAP drafts, Playwright for the BMI system.
 
 **Who pays:** Universities' international offices and relocation companies (B2B), freemium for students.
 
-**What's next:** More authorities (ÖGK, Finanzamt), more cities, rental-law checks, voice.
+**What's next:** Voice and video (show the letter to the camera), more cities and authorities, real booking systems beyond BMI, a privacy layer that masks passport numbers and IBANs before they reach the model.
 
 ### Grok Build questions (fill with your own numbers from the Grok usage page)
 
@@ -72,11 +77,11 @@ Export as MP4 ≤ 100 MB, put it in the shared folder and link it in the README.
 We wrote the spec, the safety rules and the prompts before the event, then built the app in Grok Build prompt by prompt. An `AGENTS.md` file holds the rules Grok Build re-reads on every change (never send, never invent addresses, tests without network). Three of us worked in parallel: core agent, website chat, and extra modules. Spec, tests and knowledge base were written with Claude; the implementation was done in Grok Build.
 
 **What worked best?**
-Running several Grok Build agents at once in separate git worktrees (one branch per feature: letter decoder, pre-flight check, evals), with Multitask for coordination. They never touched each other's files, and every branch merged into main without conflicts. "Steer without interrupting" let us fix course mid-task. Writing the tests first and asking Grok Build to make them pass was the fastest pattern.
+Running several Grok Build agents at once in separate git worktrees (one branch per feature: letter decoder, pre-flight check, evals, submission pack, extension request, timeline, rent check, scam check, other offices), with Multitask for coordination. They never touched each other's files, and every branch merged into main without conflicts. "Steer without interrupting" let us fix course mid-task. Writing the spec and tests first and asking Grok Build to make them pass was the fastest pattern: 3–9 minutes per module instead of 15–20.
 
 **What was hard / what would you improve?**
 Long prompts led to long exploration and thinking phases (15–20 min per feature); short prompts that name the exact files were much faster. We'd like a clearer view of credit use per chat while several agents run in parallel.
 
-**Numbers (Nikol's sessions):** 4 Grok Build feature chats (2 as parallel worktree agents via Multitask), ~9.5M tokens, $6.34 of $30 credits used. Repo after merge: 66 tests + 22 eval scenarios.
+**Numbers:** Nikol's sessions: 10 Grok Build feature chats, several in parallel worktrees, ___ tokens, $___ of $30 credits (fill in from Usage & Billing). Repo: 150+ tests + 23 eval scenarios, CI on every push.
 
-> Honesty note for whoever submits: the verified knowledge base facts and the Submission Pack spec/tests were researched and prepared outside Grok Build (with Claude); the code of the Letter Decoder, Pre-flight Check, Evals and Submission Pack implementation was written by Grok Build. Don't claim otherwise in the form.
+> Honesty note for whoever submits: the knowledge base facts, the specs and tests for the later modules, the CI workflow and the final wiring of timeline/rent/scam into tools.py and the pipeline were prepared with Claude; the module implementations (Letter Decoder, Pre-flight Check, Evals, Submission Pack, extension request, timeline, rent check, scam check, other offices) and the core agent were written in Grok Build. Don't claim otherwise in the form.
