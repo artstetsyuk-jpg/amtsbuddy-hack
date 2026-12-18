@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AmtsBuddy</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("amtsbuddy-theme");
+        document.documentElement.setAttribute("data-theme", saved === "light" ? "light" : "dark");
+      } catch (err) {
+        document.documentElement.setAttribute("data-theme", "dark");
+      }
+    })();
+  </script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #141414;
+      --sidebar: #171717;
+      --panel: #1c1c1c;
+      --chip: #2a2a2a;
+      --line: #2e2e2e;
+      --text: #f3f3f3;
+      --muted: #a3a3a3;
+      --faint: #8a8a8a;
+      --soon: #ff6d6d;
+      --accent: #ff2d2d;
+      --on-accent: #ffffff;
+      --ok: #3fbf78;
+      --miss: #e0a23a;
+      --draft: #101010;
+      --shadow: none;
+    }
+    html[data-theme="light"] {
+      --bg: #f4f4f2;
+      --sidebar: #ebebea;
+      --panel: #ffffff;
+      --chip: #e4e4e2;
+      --line: #d8d8d6;
+      --text: #1a1a1a;
+      --muted: #5c5c5c;
+      --faint: #6e6e6e;
+      --soon: #e23b3b;
+      --accent: #e10600;
+      --on-accent: #ffffff;
+      --ok: #1f8a4c;
+      --miss: #a56b00;
+      --draft: #f6f6f4;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
+    }
+    html[data-theme="dark"] { color-scheme: dark; }
+    html[data-theme="light"] { color-scheme: light; }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      margin: 0;
+      height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, "Segoe UI", sans-serif;
+    }
+    button, input, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .shell { display: flex; height: 100vh; overflow: hidden; }
+    .sidebar {
+      width: 248px;
+      flex: none;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      padding: 22px 16px 14px;
+      background: var(--sidebar);
+    }
+    .brand { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.03em; }
+    .pill {
+      display: inline-flex;
+      margin: 8px 0 0;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(255, 109, 109, 0.16);
+      color: var(--soon);
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .new-letter, .theme, .reset, .chip, .attach, .send, .review, .case-line {
+      border-radius: 12px;
+    }
+    .new-letter, .theme, .chip, .attach {
+      border: 1px solid var(--line);
+      background: transparent;
+    }
+    .new-letter { padding: 9px 12px; text-align: left; }
+    .group-label {
+      margin: 8px 0 6px;
+      color: var(--faint);
+      font-size: 13px;
+    }
+    .case-line {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      border: 0;
+      background: transparent;
+      padding: 8px 10px;
+      text-align: left;
+      font-size: 14px;
+    }
+    .case-line.active { background: var(--chip); }
+    .case-line .meta { color: var(--faint); font-size: 13px; }
+    .case-line .meta.soon { color: var(--soon); }
+    .activity { margin-top: 8px; color: var(--faint); font-size: 13px; }
+    .activity summary { cursor: pointer; }
+    .activity p { margin: 8px 0 0; }
+    .foot { margin-top: auto; }
+    .who { margin: 0; font-size: 14px; }
+    .theme, .reset {
+      display: block;
+      width: 100%;
+      margin-top: 8px;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      text-align: left;
+    }
+    .stage { flex: 1; min-width: 0; display: flex; justify-content: center; }
+    .column {
+      width: min(680px, 100%);
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      padding: 24px 28px 20px;
+    }
+    .start, .chat { flex: 1; min-height: 0; }
+    .start { display: flex; flex-direction: column; justify-content: center; }
+    .chat { display: flex; flex-direction: column; }
+    h2 {
+      margin: 0;
+      font-size: 34px;
+      font-weight: 600;
+      letter-spacing: -0.04em;
+      text-align: center;
+    }
+    .lede { margin: 10px auto 22px; max-width: 42ch; text-align: center; color: var(--muted); }
+    .log { flex: 1; overflow-y: auto; min-height: 0; padding-top: 12px; scrollbar-width: none; }
+    .log.is-scrolling { scrollbar-width: thin; }
+    .log::-webkit-scrollbar { width: 0; height: 0; }
+    .log.is-scrolling::-webkit-scrollbar { width: 8px; height: 8px; }
+    .msg { display: flex; margin: 0 0 18px; }
+    .msg.user { justify-content: flex-end; }
+    .msg.assistant { justify-content: flex-start; }
+    .bubble {
+      max-width: min(440px, 88%);
+      padding: 12px 14px;
+      border-radius: 16px;
+      background: var(--chip);
+      line-height: 1.45;
+    }
+    .assistant .stack { max-width: 520px; }
+    .action-line { margin: 0 0 6px; color: var(--faint); font-size: 13px; }
+    .body { margin: 0; white-space: pre-wrap; line-height: 1.5; }
+    .file-card {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--panel);
+      font-size: 14px;
+    }
+    .file-card span { display: block; }
+    .typing { display: flex; gap: 5px; height: 22px; align-items: center; }
+    .typing i {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--muted); display: block;
+      animation: blink 1.15s infinite;
+    }
+    .typing i:nth-child(2) { animation-delay: 0.15s; }
+    .typing i:nth-child(3) { animation-delay: 0.3s; }
+    @keyframes blink {
+      0%, 80%, 100% { opacity: 0.25; }
+      40% { opacity: 1; }
+    }
+    .composer {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      margin-top: 12px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+    }
+    textarea {
+      flex: 1;
+      min-height: 48px;
+      max-height: 120px;
+      resize: none;
+      border: 0;
+      padding: 8px 4px;
+      background: transparent;
+      outline: none;
+    }
+    .attach { padding: 8px 12px; border-radius: 999px; color: var(--muted); font-size: 14px; }
+    .send {
+      width: 38px; height: 38px; border: 0; border-radius: 999px;
+      background: var(--accent); color: var(--on-accent); font-weight: 600;
+    }
+    .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
+    .chip { padding: 8px 12px; border-radius: 999px; background: var(--panel); }
+    .error { min-height: 1.2em; margin: 8px 0 0; color: var(--soon); font-size: 13px; text-align: center; }
+    .case-wrap { width: 0; flex: none; overflow: hidden; transition: width 0.3s ease; }
+    .case-wrap.open { width: 348px; }
+    .case-card {
+      height: calc(100% - 32px);
+      margin: 16px 16px 16px 0;
+      padding: 22px 18px 18px;
+      overflow: auto;
+      border-radius: 22px;
+      background: var(--panel);
+    }
+    .days {
+      margin: 0;
+      color: var(--soon);
+      font-size: 34px;
+      font-weight: 600;
+      letter-spacing: -0.04em;
+    }
+    .case-card h2 { margin: 8px 0 0; font-size: 18px; text-align: left; }
+    .sub { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+    .doc-head, .doc {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: baseline;
+    }
+    .doc-head { margin: 22px 0 4px; font-size: 14px; }
+    .doc-head span:last-child, .note { color: var(--faint); }
+    .doc { padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; }
+    .have { color: var(--ok); }
+    .miss { color: var(--miss); font-weight: 600; }
+    .case-card h3 { margin: 22px 0 8px; font-size: 16px; font-weight: 600; }
+    .draft {
+      margin: 0;
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--draft);
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      max-height: 5.8em;
+      overflow: hidden;
+    }
+    .review {
+      width: 100%;
+      margin-top: 10px;
+      padding: 12px;
+      border: 0;
+      background: var(--chip);
+      color: var(--text);
+      font-weight: 600;
+    }
+    .review:disabled { color: var(--faint); cursor: default; }
+    .review.ready { background: var(--accent); color: var(--on-accent); }
+    .download {
+      display: block;
+      width: 100%;
+      margin-top: 8px;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: var(--chip);
+      color: var(--text);
+      font-weight: 600;
+      text-align: center;
+      text-decoration: none;
+    }
+    .verdict { margin: 18px 0 0; font-size: 15px; font-weight: 600; }
+    .verdict.bad { color: var(--accent); }
+    .verdict.good { color: var(--ok); }
+    .problem {
+      margin: 6px 0 0;
+      font-size: 28px;
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+    }
+    .todo, .check-line { margin: 8px 0 0; font-size: 14px; }
+    .checks { margin-top: 12px; color: var(--muted); font-size: 13px; }
+    .checks p { margin: 6px 0 0; }
+    .fine { margin: 12px 0 0; color: var(--faint); font-size: 11px; }
+    .sheet[hidden] { display: none; }
+    .sheet {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: rgba(0, 0, 0, 0.55);
+    }
+    .sheet-card {
+      width: min(640px, 100%);
+      max-height: min(80vh, 720px);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      padding: 28px 24px;
+      border-radius: 20px;
+      background: var(--panel);
+      color: var(--text);
+    }
+    .sheet-card h2 { margin: 0 0 16px; font-size: 22px; text-align: left; }
+    .sheet-card pre {
+      margin: 0;
+      overflow: auto;
+      white-space: pre-wrap;
+      font-family: Inter, "Segoe UI", sans-serif;
+      font-size: 16px;
+      line-height: 1.5;
+    }
+    .sheet-actions { display: flex; gap: 8px; margin-top: 18px; }
+    .sheet-actions button {
+      padding: 10px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: var(--chip);
+    }
+    .note { margin: 8px 0 0; font-size: 12px; text-align: center; }
+    button:disabled { opacity: 0.7; }
+    @media (max-width: 980px) {
+      .case-wrap.open { position: absolute; right: 0; top: 0; bottom: 0; z-index: 3; width: min(100%, 360px); background: var(--bg); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .typing i, .case-wrap { animation: none; transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div>
+        <h1 class="brand">AmtsBuddy</h1>
+        <p id="demo-pill" class="pill" hidden>Demo data</p>
+        <button id="new-letter" class="new-letter" type="button">+ New letter</button>
+        <p class="group-label">Your cases</p>
+        <div id="cases"></div>
+        <details class="activity">
+          <summary>Activity</summary>
+          <div id="activity"></div>
+        </details>
+      </div>
+      <div class="foot">
+        <p id="who-name" class="who">No person loaded</p>
+        <button id="theme" class="theme" type="button">Light theme</button>
+        <button id="reset" class="reset" type="button">Reset demo</button>
+      </div>
+    </aside>
+
+    <main class="stage">
+      <div class="column">
+        <section id="start" class="start">
+          <h2>Got a letter you don’t understand?</h2>
+          <p class="lede">Drop it here. I’ll tell you what it says, what to send and by when.</p>
+          <form id="start-form">
+            <div class="composer">
+              <button class="attach upload-btn" type="button">Add photo or PDF</button>
+              <textarea rows="1" placeholder="Ask in any language" aria-label="Message"></textarea>
+              <button class="send" type="submit" aria-label="Send">↑</button>
+            </div>
+            <p class="error" data-error></p>
+          </form>
+          <div class="chips">
+            <button class="chip" type="button" data-prompt="Explain a letter">Explain a letter</button>
+            <button class="chip" type="button" data-prompt="What am I missing?">What am I missing?</button>
+            <button class="chip" type="button" data-prompt="Write a reply in German">Write a reply in German</button>
+          </div>
+        </section>
+
+        <section id="chat" class="chat" hidden>
+          <div id="log" class="log" aria-live="polite"></div>
+          <div id="typing" class="typing" hidden><i></i><i></i><i></i></div>
+          <form id="chat-form">
+            <div class="composer">
+              <button class="attach upload-btn" type="button">Add photo or PDF</button>
+              <textarea rows="1" placeholder="Reply to AmtsBuddy" aria-label="Message"></textarea>
+              <button class="send" type="submit" aria-label="Send">↑</button>
+            </div>
+            <p class="error" data-error></p>
+          </form>
+        </section>
+      </div>
+    </main>
+
+    <aside id="case" class="case-wrap" aria-label="Case" aria-hidden="true">
+      <div id="case-card" class="case-card"></div>
+    </aside>
+  </div>
+  <input id="file" type="file" accept="image/jpeg,image/png,application/pdf,.pdf,.jpg,.jpeg,.png" hidden>
+  <div id="sheet" class="sheet" hidden>
+    <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+      <h2 id="sheet-title">Your reply in German</h2>
+      <pre id="sheet-text"></pre>
+      <div class="sheet-actions">
+        <button id="copy-letter" type="button">Copy</button>
+        <button id="close-letter" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const CASE_NAMES = {
+      residence_permit_renewal: "Residence permit",
+      bank_account: "Bank account",
+      tuition_fee: "Tuition fee",
+      meldezettel: "Address registration",
+      health_insurance: "Health insurance",
+      eu_registration: "EU registration",
+      id_austria: "ID Austria"
+    };
+    const WORDS = {
+      study_success: "proof of 16 ECTS",
+      enrolment_confirmation: "enrolment confirmation",
+      financial_proof: "bank statements",
+      health_insurance: "health insurance",
+      rental_contract: "rental contract",
+      meldezettel_form: "registration form",
+      meldezettel: "registration confirmation",
+      residence_permit: "residence permit"
+    };
+    const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    const state = { demo: false, profile: {}, steps: [], letters: [], messages: [], activity: [], today: "", busy: false };
+    const fileInput = document.getElementById("file");
+
+    function themeName() {
+      return document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+    }
+    function applyTheme(theme) {
+      const next = theme === "light" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", next);
+      try { localStorage.setItem("amtsbuddy-theme", next); } catch (err) {}
+      document.getElementById("theme").textContent = next === "dark" ? "Light theme" : "Dark theme";
+    }
+    function textOf(value) {
+      if (value == null) return "";
+      if (typeof value === "string") return value;
+      try { return JSON.stringify(value); } catch (err) { return ""; }
+    }
+    function pretty(value) {
+      let text = textOf(value);
+      text = text.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, function (_, year, month, day) {
+        const name = MONTHS[Number(month) - 1] || month;
+        const spoken = String(Number(day)) + " " + name;
+        return year === String(new Date().getFullYear()) ? spoken : spoken + " " + year;
+      });
+      Object.keys(WORDS).forEach(function (key) {
+        text = text.replace(new RegExp("\\b" + key + "\\b", "g"), WORDS[key]);
+      });
+      return text;
+    }
+    function setBusy(busy) {
+      state.busy = busy;
+      document.querySelectorAll("button, textarea").forEach(function (el) {
+        if (el.id === "theme") return;
+        el.disabled = busy;
+      });
+      const review = document.getElementById("review");
+      if (review && review.dataset.locked === "yes") review.disabled = true;
+      document.getElementById("typing").hidden = !busy || document.getElementById("chat").hidden;
+    }
+    function setError(message) {
+      document.querySelectorAll("[data-error]").forEach(function (el) { el.textContent = message || ""; });
+    }
+    async function api(url, options) {
+      const response = await fetch(url, options);
+      let data = {};
+      try { data = await response.json(); } catch (err) { data = {}; }
+      if (!response.ok) {
+        throw new Error(typeof data.detail === "string" ? data.detail : textOf(data.error || data.message) || "The server could not do that.");
+      }
+      return data;
+    }
+    async function loadAll() {
+      const plan = await api("/api/plan");
+      const activity = await api("/api/activity");
+      state.demo = Boolean(plan.demo || activity.demo);
+      state.profile = plan.profile || {};
+      state.steps = Array.isArray(plan.steps) ? plan.steps : [];
+      state.letters = Array.isArray(plan.letters) ? plan.letters : [];
+      state.messages = Array.isArray(plan.messages) ? plan.messages : [];
+      state.preflight = plan.preflight || null;
+      state.mail = plan.mail || null;
+      state.pack = plan.pack || null;
+      state.activity = Array.isArray(activity.items) ? activity.items : [];
+      state.today = plan.today || "";
+      render();
+    }
+    function letterCase() {
+      return state.letters.length ? state.letters[state.letters.length - 1] : null;
+    }
+    function dayCount(step, letter) {
+      if (letter && letter.step_id === step.id && letter.days_left != null) return letter.days_left;
+      if (!state.today || !step.deadline) return null;
+      const start = Date.parse(state.today + "T00:00:00");
+      const end = Date.parse(String(step.deadline).slice(0, 10) + "T00:00:00");
+      if (Number.isNaN(start) || Number.isNaN(end)) return null;
+      return Math.round((end - start) / 86400000);
+    }
+    function badge(step, letter) {
+      if (step.status === "done") return { text: "Done", soon: false };
+      const days = dayCount(step, letter);
+      if (days != null && days <= 14) {
+        if (days < 0) return { text: "Overdue", soon: true };
+        if (days === 0) return { text: "Today", soon: true };
+        if (days === 1) return { text: "1 day", soon: true };
+        return { text: days + " days", soon: true };
+      }
+      return { text: "To do", soon: false };
+    }
+    function render() {
+      document.getElementById("demo-pill").hidden = !state.demo;
+      const name = [state.profile.first_name, state.profile.last_name].filter(Boolean).join(" ");
+      document.getElementById("who-name").textContent = name || "No person loaded";
+      const chatting = state.messages.length > 0;
+      document.getElementById("start").hidden = chatting;
+      document.getElementById("chat").hidden = !chatting;
+      const open = state.letters.length > 0;
+      const caseEl = document.getElementById("case");
+      caseEl.classList.toggle("open", open);
+      caseEl.setAttribute("aria-hidden", open ? "false" : "true");
+      paintCases();
+      paintActivity();
+      paintLog();
+      paintCase();
+      const log = document.getElementById("log");
+      log.scrollTop = log.scrollHeight;
+    }
+    function paintCases() {
+      const box = document.getElementById("cases");
+      box.replaceChildren();
+      const letter = letterCase();
+      const rows = state.steps.filter(function (step) {
+        return step.status !== "done" || (letter && letter.step_id === step.id);
+      });
+      rows.forEach(function (step) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "case-line";
+        if (letter && letter.step_id === step.id) button.classList.add("active");
+        const title = document.createElement("span");
+        title.textContent = CASE_NAMES[step.id] || pretty(step.title || "Case");
+        const meta = document.createElement("span");
+        const mark = badge(step, letter);
+        meta.className = "meta" + (mark.soon ? " soon" : "");
+        meta.textContent = mark.text;
+        button.append(title, meta);
+        box.append(button);
+      });
+    }
+    function paintActivity() {
+      const box = document.getElementById("activity");
+      box.replaceChildren();
+      const recent = state.activity.slice(-6).reverse();
+      if (!recent.length) {
+        const none = document.createElement("p");
+        none.textContent = "Nothing recorded yet.";
+        box.append(none);
+        return;
+      }
+      recent.forEach(function (item) {
+        const line = document.createElement("p");
+        const body = typeof item === "string" ? item : textOf(item && (item.text || item.tool));
+        line.textContent = pretty(body);
+        box.append(line);
+      });
+    }
+    function paintLog() {
+      const log = document.getElementById("log");
+      log.replaceChildren();
+      state.messages.forEach(function (message) {
+        if (message.event) return;
+        const row = document.createElement("article");
+        const mine = message.role === "user";
+        row.className = "msg " + (mine ? "user" : "assistant");
+        if (mine && /^Uploaded\s+/i.test(textOf(message.content))) {
+          const card = document.createElement("div");
+          card.className = "file-card";
+          const icon = document.createElement("span");
+          icon.textContent = "▤";
+          const name = document.createElement("span");
+          name.textContent = textOf(message.content).replace(/^Uploaded\s+/i, "");
+          card.append(icon, name);
+          row.append(card);
+        } else if (mine) {
+          const bubble = document.createElement("p");
+          bubble.className = "bubble body";
+          bubble.textContent = pretty(message.content);
+          row.append(bubble);
+        } else {
+          const stack = document.createElement("div");
+          stack.className = "stack";
+          const actions = Array.isArray(message.actions) ? message.actions : [];
+          actions.slice(0, 2).forEach(function (action) {
+            const line = document.createElement("p");
+            line.className = "action-line";
+            line.textContent = pretty(action);
+            stack.append(line);
+          });
+          const body = document.createElement("p");
+          body.className = "body";
+          body.textContent = pretty(message.content);
+          stack.append(body);
+          row.append(stack);
+        }
+        log.append(row);
+      });
+    }
+    function daysHeadline(days) {
+      if (days == null) return "";
+      if (days < 0) return "Overdue";
+      if (days === 0) return "Due today";
+      if (days === 1) return "1 day left";
+      return days + " days left";
+    }
+    function paintCase() {
+      const card = document.getElementById("case-card");
+      card.replaceChildren();
+      const letter = letterCase();
+      if (!letter) return;
+      const days = document.createElement("p");
+      days.className = "days";
+      days.textContent = daysHeadline(letter.days_left);
+      const title = document.createElement("h2");
+      title.textContent = textOf(letter.title || "Case");
+      const sub = document.createElement("p");
+      sub.className = "sub";
+      const bits = [];
+      if (letter.sender) bits.push(textOf(letter.sender));
+      if (letter.due) bits.push("reply by " + letter.due);
+      sub.textContent = bits.join(", ");
+      card.append(days, title, sub);
+
+      const head = document.createElement("div");
+      head.className = "doc-head";
+      const headLabel = document.createElement("span");
+      headLabel.textContent = "Documents";
+      const count = document.createElement("span");
+      count.textContent = (letter.have_count || 0) + " of " + (letter.total || 0);
+      head.append(headLabel, count);
+      card.append(head);
+      (letter.rows || []).forEach(function (row) {
+        const line = document.createElement("div");
+        line.className = "doc";
+        const name = document.createElement("span");
+        name.textContent = textOf(row.label);
+        const mark = document.createElement("span");
+        mark.className = row.have ? "have" : "miss";
+        mark.textContent = row.have ? "✓ Have" : "Missing";
+        line.append(name, mark);
+        card.append(line);
+      });
+
+      const ready = paintCheck(card, state.preflight);
+      const mail = state.mail || {};
+      const replyTitle = document.createElement("h3");
+      replyTitle.textContent = "Your reply in German";
+      if (!textOf(mail.to)) {
+        const missingTo = document.createElement("p");
+        missingTo.className = "todo";
+        missingTo.textContent = "No email address in the letter";
+        card.append(missingTo);
+      }
+      const draft = document.createElement("p");
+      draft.className = "draft";
+      draft.textContent = textOf(mail.body);
+      const review = document.createElement("button");
+      review.id = "review";
+      review.type = "button";
+      review.className = "review";
+      review.textContent = "Review and send";
+      review.disabled = !ready;
+      review.dataset.locked = ready ? "no" : "yes";
+      if (ready) review.classList.add("ready");
+      review.addEventListener("click", function () { openLetter(fullLetter(mail)); });
+      const note = document.createElement("p");
+      note.className = "note";
+      note.textContent = "You check it first. Nothing is sent without you.";
+      card.append(replyTitle, draft, review, note);
+      if (ready && state.pack && state.pack.available) {
+        const download = document.createElement("a");
+        download.className = "download";
+        download.href = "/api/pack";
+        download.target = "_blank";
+        download.rel = "noopener";
+        download.textContent = "Download PDF for MA 35";
+        card.append(download);
+      }
+    }
+    function shortfall(check) {
+      const match = textOf(check && check.detail).match(/short by ([\d.]+) €/);
+      if (!match) return "";
+      const amount = Number(match[1]);
+      if (!Number.isFinite(amount)) return "";
+      return amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " EUR short";
+    }
+    function paintCheck(card, check) {
+      if (!check || !check.status) return false;
+      const rows = Array.isArray(check.checks) ? check.checks : [];
+      const failed = rows.filter(function (item) {
+        return item.status === "fail" || item.status === "missing";
+      });
+      const verdict = document.createElement("p");
+      const green = check.status === "green";
+      verdict.className = "verdict " + (green ? "good" : "bad");
+      verdict.textContent = green
+        ? "Ready to submit"
+        : (check.status === "red" ? "MA 35 would likely send this back" : "Risky – fix recommended");
+      card.append(verdict);
+      if (!green) {
+        let main = failed[0] || null;
+        failed.forEach(function (item) {
+          if (shortfall(item)) main = item;
+        });
+        const problem = document.createElement("p");
+        problem.className = "problem";
+        problem.textContent = shortfall(main) || textOf(main && (main.title || main.detail)) || textOf(check.next_step);
+        const todo = document.createElement("p");
+        todo.className = "todo";
+        todo.textContent = textOf((main && main.fix) || check.next_step);
+        card.append(problem, todo);
+        failed.forEach(function (item) {
+          const line = document.createElement("p");
+          line.className = "check-line";
+          line.textContent = textOf(item.title) + ": " + textOf(item.detail || item.fix);
+          card.append(line);
+        });
+      }
+      const all = document.createElement("details");
+      all.className = "checks";
+      const summary = document.createElement("summary");
+      summary.textContent = "Show all checks";
+      all.append(summary);
+      rows.forEach(function (item) {
+        const line = document.createElement("p");
+        line.textContent = textOf(item.title) + " — " + textOf(item.status);
+        all.append(line);
+      });
+      const fine = document.createElement("p");
+      fine.className = "fine";
+      fine.textContent = textOf(check.disclaimer);
+      card.append(all, fine);
+      return green;
+    }
+    function fullLetter(mail) {
+      const lines = [];
+      if (!textOf(mail.to)) lines.push("No email address in the letter");
+      if (mail.subject) lines.push(textOf(mail.subject));
+      if (mail.body) lines.push(textOf(mail.body));
+      const files = Array.isArray(mail.attachments) ? mail.attachments : [];
+      if (files.length) lines.push("Attachments: " + files.map(textOf).join(", "));
+      return lines.join("\n\n");
+    }
+    function openLetter(draft) {
+      document.getElementById("sheet-text").textContent = draft;
+      document.getElementById("sheet").hidden = false;
+    }
+    function closeLetter() {
+      document.getElementById("sheet").hidden = true;
+    }
+    document.getElementById("close-letter").addEventListener("click", closeLetter);
+    document.getElementById("copy-letter").addEventListener("click", function () {
+      const text = document.getElementById("sheet-text").textContent || "";
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).catch(function () {});
+      }
+    });
+    document.getElementById("sheet").addEventListener("click", function (event) {
+      if (event.target.id === "sheet") closeLetter();
+    });
+    const chatLog = document.getElementById("log");
+    let scrollTimer = 0;
+    chatLog.addEventListener("scroll", function () {
+      chatLog.classList.add("is-scrolling");
+      window.clearTimeout(scrollTimer);
+      scrollTimer = window.setTimeout(function () { chatLog.classList.remove("is-scrolling"); }, 800);
+    });
+    async function sendMessage(text) {
+      const message = text.trim();
+      if (!message || state.busy) return;
+      setError("");
+      state.messages = state.messages.concat([{ role: "user", content: message }]);
+      render();
+      setBusy(true);
+      try {
+        const data = await api("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: message })
+        });
+        if (Array.isArray(data.messages) && data.messages.length) state.messages = data.messages;
+        state.demo = Boolean(data.demo || state.demo);
+        await loadAll();
+      } catch (err) {
+        setError(err.message);
+        render();
+      } finally {
+        setBusy(false);
+      }
+    }
+    async function uploadFile(file) {
+      if (!file || state.busy) return;
+      setError("");
+      state.busy = true;
+      state.messages = state.messages.concat([
+        { role: "user", content: "Uploaded " + file.name },
+        { role: "assistant", content: "Reading the letter and checking your documents...", pending: true }
+      ]);
+      render();
+      setBusy(true);
+      try {
+        const body = new FormData();
+        body.append("file", file);
+        const data = await api("/api/upload", { method: "POST", body: body });
+        if (Array.isArray(data.messages) && data.messages.length) state.messages = data.messages;
+        state.demo = Boolean(data.demo || state.demo);
+        await loadAll();
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setBusy(false);
+        fileInput.value = "";
+      }
+    }
+    function bindForm(form) {
+      form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        const box = form.querySelector("textarea");
+        const text = box.value;
+        box.value = "";
+        sendMessage(text);
+      });
+      form.querySelector("textarea").addEventListener("keydown", function (event) {
+        if (event.key === "Enter" && !event.shiftKey) {
+          event.preventDefault();
+          form.requestSubmit();
+        }
+      });
+    }
+    document.getElementById("theme").addEventListener("click", function () {
+      applyTheme(themeName() === "dark" ? "light" : "dark");
+    });
+    document.getElementById("reset").addEventListener("click", async function () {
+      setError("");
+      setBusy(true);
+      try {
+        await api("/api/demo/reset", { method: "POST" });
+        await loadAll();
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setBusy(false);
+      }
+    });
+    document.getElementById("new-letter").addEventListener("click", function () { fileInput.click(); });
+    document.querySelectorAll(".upload-btn").forEach(function (button) {
+      button.addEventListener("click", function () { fileInput.click(); });
+    });
+    fileInput.addEventListener("change", function () {
+      uploadFile(fileInput.files && fileInput.files[0]);
+    });
+    document.querySelectorAll("[data-prompt]").forEach(function (button) {
+      button.addEventListener("click", function () { sendMessage(button.getAttribute("data-prompt")); });
+    });
+    bindForm(document.getElementById("start-form"));
+    bindForm(document.getElementById("chat-form"));
+    applyTheme(themeName());
+    loadAll().catch(function (err) { setError(err.message || "AmtsBuddy is not answering."); });
+  </script>
+</body>
+</html>
