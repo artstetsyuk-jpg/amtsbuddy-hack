@@ -157,7 +157,7 @@ def chat(body: ChatBody):
             from agent.brain import run_agent
         result = run_agent(user_message=message, channel="web")
     except Exception:
-        log.error("chat failed")
+        log.exception("chat failed")
         demo = True
         result = {
             "reply": _CHAT_UNAVAILABLE,
