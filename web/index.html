@@ -275,6 +275,19 @@
     }
     .review:disabled { color: var(--faint); cursor: default; }
     .review.ready { background: var(--accent); color: var(--on-accent); }
+    .download {
+      display: block;
+      width: 100%;
+      margin-top: 8px;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: var(--chip);
+      color: var(--text);
+      font-weight: 600;
+      text-align: center;
+      text-decoration: none;
+    }
     .verdict { margin: 18px 0 0; font-size: 15px; font-weight: 600; }
     .verdict.bad { color: var(--accent); }
     .verdict.good { color: var(--ok); }
@@ -491,6 +504,7 @@
       state.messages = Array.isArray(plan.messages) ? plan.messages : [];
       state.preflight = plan.preflight || null;
       state.mail = plan.mail || null;
+      state.pack = plan.pack || null;
       state.activity = Array.isArray(activity.items) ? activity.items : [];
       state.today = plan.today || "";
       render();
@@ -686,6 +700,15 @@
       note.className = "note";
       note.textContent = "You check it first. Nothing is sent without you.";
       card.append(replyTitle, draft, review, note);
+      if (ready && state.pack && state.pack.available) {
+        const download = document.createElement("a");
+        download.className = "download";
+        download.href = "/api/pack";
+        download.target = "_blank";
+        download.rel = "noopener";
+        download.textContent = "Download PDF for MA 35";
+        card.append(download);
+      }
     }
     function shortfall(check) {
       const match = textOf(check && check.detail).match(/short by ([\d.]+) €/);

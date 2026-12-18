@@ -26,6 +26,7 @@ OLENA = config.BASE_DIR / "demo_people" / "1_Olena_nonEU_student"
 ALLOWED = {".pdf", ".png", ".jpg", ".jpeg"}
 MAX_BYTES = 12 * 1024 * 1024
 NOT_BOOKED_YET = "👉 Not booked yet – press ✅ Book it"
+_CHAT_UNAVAILABLE = "AI chat is unavailable right now. Your check and letter still work."
 _UPLOAD_LOCK = threading.Lock()
 _FILE_TYPES = {
     "passport": "passport",
@@ -157,8 +158,8 @@ def chat(body: ChatBody):
         log.error("chat failed")
         demo = True
         result = {
-            "reply": "I could not finish that. Everything saved so far is still here.",
-            "actions": ["Stopped before any send or booking"],
+            "reply": _CHAT_UNAVAILABLE,
+            "actions": [],
             "confirmations": [],
             "demo": True,
         }
@@ -167,6 +168,13 @@ def chat(body: ChatBody):
     reply = result.get("reply") or ""
     if not isinstance(reply, str):
         reply = json.dumps(reply, ensure_ascii=False)
+    if _ai_unavailable(reply):
+        reply = _CHAT_UNAVAILABLE
+        try:
+            from agent import storage
+            storage.replace_last_assistant(reply)
+        except Exception:
+            log.error("could not replace the chat reply")
     messages = _recent_messages()
     return _envelope({
         "demo": demo or bool(result.get("demo")),
@@ -270,6 +278,17 @@ def reset_demo():
         "demo": True,
         "message": "Loaded Olena's sample papers. No letters. Nothing was sent or booked.",
     })
+
+
+def _ai_unavailable(reply):
+    text = (reply or "").lower()
+    return any(part in text for part in (
+        "the ai is busy",
+        "did not answer in time",
+        "could not be reached",
+        "the ai returned status",
+        "a reply i could not read",
+    ))
 
 
 def _recent_messages():
@@ -523,6 +542,7 @@ def _decorate(payload):
         ]
         payload["preflight"] = _stored_preflight()
         payload["mail"] = _stored_draft()
+        payload["pack"] = _stored_pack()
     except Exception:
         log.error("could not prepare the case")
     return payload
@@ -566,75 +586,49 @@ def _refresh_preflight():
     return None
 
 
-def _refresh_draft():
+def _pack_file():
+    """The PDF saved by the last upload. Never a path chosen by the browser."""
     from agent import storage
-    if not storage.list_letters():
+    pack = storage.get_state().get("last_pack")
+    if not isinstance(pack, dict):
         return None
-    tools = importlib.import_module("agent.tools")
-    result = tools.run_tool("draft_email", {
-        "step_id": "residence_permit_renewal",
-        "purpose": "Nachreichung von Unterlagen",
-    })
-    if not isinstance(result, dict):
+    raw = pack.get("pdf_path")
+    if not isinstance(raw, str) or not raw.strip():
         return None
-    draft = {
-        "to": result.get("to") or "",
-        "subject": result.get("subject") or "",
-        "body": result.get("body") or "",
-        "attachments": list(result.get("attachments") or []),
+    root = config.OUTPUT_DIR.resolve()
+    try:
+        path = Path(raw).resolve()
+    except OSError:
+        return None
+    if path.parent != root or path.suffix.lower() != ".pdf" or not path.is_file():
+        return None
+    return path
+
+
+def _stored_pack():
+    path = _pack_file()
+    if path is None:
+        return None
+    from agent import storage
+    pack = storage.get_state().get("last_pack") or {}
+    return {
+        "available": True,
+        "page_count": pack.get("page_count"),
+        "summary": pack.get("summary_text") or "",
     }
-    storage.update_state(last_draft=draft)
-    return draft
 
 
-def _refresh_case():
-    try:
-        _refresh_preflight()
-    except Exception:
-        log.error("preflight did not finish")
-    try:
-        _refresh_draft()
-    except Exception:
-        log.error("draft did not finish")
-
-
-def _ask_agent(event):
-    demo = _demo_mode()
-    try:
-        if demo:
-            from agent.fake_brain import run_agent
-        else:
-            from agent.brain import run_agent
-        result = run_agent(event=event, channel="web")
-    except Exception:
-        log.error("agent did not finish the upload")
-        demo = True
-        result = {
-            "reply": "I could not finish reading that. Everything saved so far is still here.",
-            "actions": [],
-            "demo": True,
-        }
-    if not isinstance(result, dict):
-        result = {"reply": str(result), "actions": []}
-    result["demo"] = demo or bool(result.get("demo"))
-    _mark_event(event)
-    return result
-
-
-def _mark_event(event):
-    if not event:
-        return
-    try:
-        from agent import storage
-        with storage.LOCK:
-            history = storage._load("chat", [])
-            for message in reversed(history):
-                if message.get("role") == "user" and message.get("content") == event:
-                    message["event"] = True
-                    storage._save("chat", history)
-                    return
-    except Exception:
-        log.error("could not mark the upload event")
+@app.get("/api/pack")
+def download_pack():
+    path = _pack_file()
+    if path is None:
+        raise HTTPException(status_code=404, detail="There is no PDF for MA 35 yet.")
+    return FileResponse(
+        path,
+        media_type="application/pdf",
+        filename=path.name,
+        content_disposition_type="inline",
+    )
 
 
 def _file_card(name):
@@ -674,33 +668,46 @@ def _receive_file():
 
 
 def _ingest(dest, name, suffix, demo):
-    receive = _receive_file()
-    if receive is None:
-        return _sample_file(dest, name, suffix)
+    _file_card(name)
     try:
-        result = receive(str(dest))
+        from agent.pipeline import handle_upload
+        result = handle_upload(str(dest), channel="web")
     except Exception:
-        log.error("intake failed")
+        log.error("upload pipeline failed")
         return _sample_file(dest, name, suffix)
     if not isinstance(result, dict):
         return _sample_file(dest, name, suffix)
     result = dict(result)
-    kind = str(result.get("type") or "")
-    if kind == "official_letter":
-        event = "New letter: " + name
-        result["letter"] = True
-    else:
-        event = "Document received: " + name + ", type " + kind
-    _file_card(name)
-    agent = _ask_agent(event)
-    _refresh_case()
-    reply = agent.get("reply") or ""
+    reply = result.get("reply") or ""
     if not isinstance(reply, str):
         reply = json.dumps(reply, ensure_ascii=False)
     result["reply"] = reply
-    result["actions"] = agent.get("actions") or []
-    result["demo"] = bool(demo or agent.get("demo"))
+    _show_reply_once(reply)
+    if result.get("type") == "official_letter":
+        result["letter"] = True
+    result["demo"] = bool(demo)
     return result
+
+
+def _show_reply_once(reply):
+    """The pipeline already stores its reply. Add it only when that did not happen."""
+    if not reply:
+        return
+    try:
+        from agent import storage
+        for message in reversed(storage.last_messages(8)):
+            if message.get("role") == "assistant":
+                if message.get("content") == reply:
+                    return
+                break
+        storage.append_message({
+            "role": "assistant",
+            "content": reply,
+            "channel": "web",
+            "actions": [],
+        })
+    except Exception:
+        log.error("could not store the upload reply")
 
 
 def _store_simple(dest, name, doc_type, reply):
@@ -937,6 +944,7 @@ def _load_olena():
         for step in plan.get("steps") or []:
             step.pop("letter_id", None)
         _apply_rules(plan)
+    storage.update_state(last_pack=None)
     storage.append_activity({
         "text": "Reset demo: loaded Olena Kovalenko's sample papers. No letter.",
         "tool": "reset",
