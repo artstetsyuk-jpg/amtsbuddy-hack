@@ -1,0 +1,228 @@
+"""Agent loop. Talks to an OpenAI-compatible chat API and runs tools."""
+
+import json
+import time
+
+import requests
+
+from agent import config
+from agent import prompts
+from agent import storage
+from agent import tools
+
+RETRY_STATUSES = (429, 500, 503)
+RETRY_WAITS = (5, 15)
+NOT_BOOKED_YET = "👉 Not booked yet – press ✅ Book it"
+
+
+class AIBusy(Exception):
+    """The model could not answer. Work already saved stays saved."""
+
+
+def _endpoint():
+    base = (config.XAI_BASE_URL or "https://api.x.ai/v1").rstrip("/")
+    return base + "/chat/completions"
+
+
+def llm_call(messages, tool_defs):
+    """POST chat completions. On 429/500/503 wait 5s, then 15s, then stop."""
+    payload = {
+        "model": config.GROK_MODEL,
+        "messages": messages,
+        "tools": tool_defs,
+        "tool_choice": "auto",
+    }
+    headers = {
+        "Authorization": "Bearer " + config.XAI_API_KEY,
+        "Content-Type": "application/json",
+    }
+    attempt = 0
+    while True:
+        try:
+            response = requests.post(_endpoint(), headers=headers, json=payload, timeout=60)
+        except requests.Timeout as exc:
+            raise AIBusy("The AI did not answer in time. Everything done so far is saved.") from exc
+        except requests.RequestException as exc:
+            raise AIBusy("The AI could not be reached. Everything done so far is saved.") from exc
+        if response.status_code in RETRY_STATUSES:
+            if attempt >= len(RETRY_WAITS):
+                raise AIBusy("The AI is busy right now. Everything done so far is saved.")
+            time.sleep(RETRY_WAITS[attempt])
+            attempt += 1
+            continue
+        if response.status_code >= 400:
+            raise AIBusy(
+                f"The AI returned status {response.status_code}. Everything done so far is saved."
+            )
+        try:
+            data = response.json()
+            return data["choices"][0]["message"]
+        except (KeyError, IndexError, TypeError, ValueError) as exc:
+            raise AIBusy("The AI sent a reply I could not read. Everything done so far is saved.") from exc
+
+
+def _fingerprint():
+    plan = storage.get_plan()
+    statuses = tuple(
+        (step.get("id"), step.get("status")) for step in plan.get("steps", [])
+    )
+    vault_ids = tuple(doc.get("id") for doc in storage.list_documents())
+    return (statuses, vault_ids)
+
+
+def _parse_args(raw):
+    if raw is None or raw == "":
+        return {}
+    if isinstance(raw, dict):
+        return raw
+    return json.loads(raw)
+
+
+def _as_text(value):
+    if value is None:
+        return ""
+    if isinstance(value, str):
+        return value
+    return json.dumps(value, ensure_ascii=False)
+
+
+def _action_text(name, args, blocked):
+    if blocked:
+        return f"skipped repeated {name}"
+    if name == "note":
+        return "note: " + str(args.get("text") or "")
+    if name == "get_plan":
+        return "get_plan"
+    return name
+
+
+def _collect_confirmations(result, found):
+    if not isinstance(result, dict):
+        return
+    one = result.get("confirmation")
+    if one:
+        found.append(one)
+    extra = result.get("confirmations") or []
+    if isinstance(extra, list):
+        found.extend(extra)
+
+
+def _only_prepared(plan):
+    booking = False
+    email = False
+    for step in plan.get("steps", []):
+        booking_info = step.get("booking") if isinstance(step.get("booking"), dict) else {}
+        email_info = step.get("email") if isinstance(step.get("email"), dict) else {}
+        booking_status = str(step.get("booking_status") or booking_info.get("status") or "")
+        email_status = str(step.get("email_status") or email_info.get("status") or "")
+        if booking_status in ("prepared", "ready") and not booking_info.get("confirmed"):
+            booking = True
+        if email_status in ("prepared", "ready", "draft") and not email_info.get("sent"):
+            email = True
+    return booking, email
+
+
+def _guard_reply(reply):
+    """The model must not claim a prepared booking or email is already done."""
+    booking_prepared, email_prepared = _only_prepared(storage.get_plan())
+    lower = (reply or "").lower()
+    claimed = (booking_prepared and "booked" in lower) or (email_prepared and "sent" in lower)
+    if claimed and NOT_BOOKED_YET not in (reply or ""):
+        reply = ((reply or "").rstrip() + "\n" + NOT_BOOKED_YET).strip()
+    return reply
+
+
+def _history_messages():
+    messages = []
+    for item in storage.last_messages(12):
+        role = item.get("role") or "user"
+        if role not in ("system", "user", "assistant"):
+            role = "user"
+        messages.append({"role": role, "content": item.get("content") or ""})
+    return messages
+
+
+def run_agent(user_message=None, event=None, channel="web", max_steps=8):
+    messages = [
+        {"role": "system", "content": prompts.SYSTEM_PROMPT},
+        {"role": "system", "content": "Current snapshot:\n" + prompts.build_context()},
+    ]
+    messages.extend(_history_messages())
+    if user_message:
+        messages.append({"role": "user", "content": user_message})
+    if event:
+        messages.append({"role": "user", "content": event})
+
+    actions = []
+    confirmations = []
+    reply = ""
+    seen = {}
+
+    for _ in range(max_steps):
+        try:
+            message = llm_call(messages, tools.TOOLS)
+        except AIBusy as exc:
+            reply = str(exc)
+            break
+        tool_calls = message.get("tool_calls") or []
+        if not tool_calls:
+            reply = _as_text(message.get("content"))
+            break
+        messages.append({
+            "role": "assistant",
+            "content": _as_text(message.get("content")),
+            "tool_calls": tool_calls,
+        })
+        for call in tool_calls:
+            function = call.get("function") or {}
+            name = function.get("name") or ""
+            try:
+                args = _parse_args(function.get("arguments"))
+            except (TypeError, ValueError, json.JSONDecodeError):
+                args = {}
+                result = {"error": "could not read tool arguments"}
+                blocked = False
+            else:
+                signature = (name, json.dumps(args, sort_keys=True, ensure_ascii=False))
+                current = _fingerprint()
+                if signature in seen and seen[signature] == current:
+                    result = {"message": "already done, do something else"}
+                    blocked = True
+                else:
+                    result = tools.run_tool(name, args)
+                    seen[signature] = _fingerprint()
+                    blocked = False
+            storage.append_activity({
+                "tool": name,
+                "args": args,
+                "result": result,
+                "text": _action_text(name, args, blocked),
+            })
+            actions.append(_action_text(name, args, blocked))
+            _collect_confirmations(result, confirmations)
+            messages.append({
+                "role": "tool",
+                "tool_call_id": call.get("id") or "",
+                "name": name,
+                "content": _as_text(result),
+            })
+    else:
+        if not reply:
+            reply = "I paused here. Everything done so far is saved."
+
+    reply = _guard_reply(reply)
+    if user_message:
+        storage.append_message({
+            "role": "user",
+            "content": user_message,
+            "channel": channel,
+        })
+    if event:
+        storage.append_message({"role": "user", "content": event, "channel": channel})
+    storage.append_message({
+        "role": "assistant",
+        "content": reply,
+        "channel": channel,
+        "actions": actions,
+    })
+    return {"reply": reply, "actions": actions, "confirmations": confirmations}

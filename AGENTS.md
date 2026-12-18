@@ -10,8 +10,9 @@ something needs them. The website also has a dashboard that shows the plan and w
 
 ## Tech
 - Python 3.11+, Streamlit for the website, requests for HTTP. No other web framework.
-- AI: xAI Grok API (OpenAI-compatible: https://api.x.ai/v1/chat/completions) with NATIVE tool calling
-  (the "tools" parameter). Model name comes from the env var GROK_MODEL. Key: XAI_API_KEY.
+- AI: OpenAI-compatible chat completions at <XAI_BASE_URL>/chat/completions with NATIVE tool calling
+  (the "tools" parameter). XAI_BASE_URL defaults to https://api.x.ai/v1. Model: GROK_MODEL. Key: XAI_API_KEY.
+  Switching provider is a .env change only.
 - Telegram Bot API with long polling (getUpdates) via requests. Gmail via IMAP + app password.
 - Data: JSON files in data/ (profile, vault, plan, letters, chat history, state). All writes go
   through one threading.RLock and an atomic write (temp file + os.replace).

@@ -25,6 +25,8 @@ ensure_dirs()
 # Keys stay in the environment. Do not print them.
 XAI_API_KEY = os.environ.get("XAI_API_KEY", "")
 GROK_MODEL = os.environ.get("GROK_MODEL", "")
+_base = os.environ.get("XAI_BASE_URL", "").strip()
+XAI_BASE_URL = (_base or "https://api.x.ai/v1").rstrip("/")
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 GMAIL_ADDRESS = os.environ.get("GMAIL_ADDRESS", "")
 GMAIL_APP_PASSWORD = os.environ.get("GMAIL_APP_PASSWORD", "")
