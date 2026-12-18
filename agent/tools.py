@@ -2,6 +2,7 @@
 
 from agent import booking
 from agent import facts
+from agent import submission_pack
 from agent import gmail
 from agent import letter_decoder
 from agent import preflight
@@ -244,6 +245,7 @@ TOOLS = [
 TOOLS.append(letter_decoder.TOOL_SCHEMA)
 TOOLS.append(preflight.TOOL_SCHEMA)
 TOOLS.append(facts.TOOL_SCHEMA)
+TOOLS.append(submission_pack.TOOL_SCHEMA)
 
 
 def get_plan():
@@ -394,6 +396,9 @@ def run_tool(name, args):
                         doc[key] = value
             docs.append(doc)
         return preflight.run_tool(args, storage.get_profile(), docs)
+    if name == "build_submission_pack":
+        docs = [{**d, "doc_type": d.get("type"), "file": d.get("file_path")} for d in storage.list_documents()]
+        return submission_pack.run_tool(args, storage.get_profile(), docs)
     args = args or {}
     if name == "get_plan":
         return get_plan()
