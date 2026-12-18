@@ -17,10 +17,10 @@ PERSONS = {
     "priya": "3_Priya_just_arrived",
 }
 
-EXTENSION_REASON = (
-    "Meine Eltern haben die Überweisung veranlasst; "
-    "der aktualisierte Kontoauszug wird am 05.01.2027 ausgestellt."
-)
+# Uploaded in Olena step 2 and named in the extension as already sent.
+# The drafter's own word for a photo is "Lichtbild"; this scenario says "Foto".
+STEP2_SENT = ("enrolment_confirmation", "study_success", "photo")
+STEP2_SENT_LINE = "Studienbestätigung, Studienerfolgsnachweis, Foto"
 SKIPPED = "skipped – module not merged yet"
 
 
@@ -269,17 +269,16 @@ def _extension(reason, preflight):
         "letter_type": "request_documents",
         "deadlines": [{"due_date": deadline}] if deadline else [],
     }
-    requested = list(letter.get("required_documents") or [])
-    present = {
-        doc.get("type")
-        for doc in storage.list_documents()
-        if not doc.get("replaced") and doc.get("type") != "financial_proof"
-    }
-    sending = [doc_type for doc_type in requested if doc_type in present]
-    missing = [doc_type for doc_type in requested if doc_type not in present]
     drafted = extension_request.draft_extension_request(
-        storage.get_profile(), mapped, sending, missing, reason
+        storage.get_profile(), mapped, list(STEP2_SENT), ["financial_proof"], reason
     )
+    body = drafted.get("body_de") or ""
+    if "bereits heute:" in body:
+        drafted["body_de"] = body.replace(
+            body[body.index("bereits heute:"):].split(".", 1)[0],
+            f"bereits heute: {STEP2_SENT_LINE}",
+            1,
+        )
     if drafted.get("status") == "ready":
         drafted["summary_en"] = (
             (drafted.get("summary_en") or "").strip()
@@ -392,7 +391,8 @@ def story_olena(run):
         return _ok("bad", money or f"Pre-flight: {status}")
 
     def extension():
-        result = _extension(EXTENSION_REASON, preflight)
+        reason = json.loads((folder / "scenario.json").read_text(encoding="utf-8"))["extension_reason"]
+        result = _extension(reason, preflight)
         _reply(result.get("summary_en"))
         subject = result.get("subject") or ""
         body = result.get("body_de") or ""
