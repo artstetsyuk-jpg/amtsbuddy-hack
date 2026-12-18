@@ -197,6 +197,18 @@ def append_message(message):
     return message
 
 
+def replace_last_assistant(content):
+    """Replace the latest assistant message. Used when an explanation is discarded."""
+    with LOCK:
+        history = _load("chat", [])
+        for message in reversed(history):
+            if message.get("role") == "assistant":
+                message["content"] = content
+                _save("chat", history)
+                return message
+    return None
+
+
 def last_messages(n):
     with LOCK:
         history = _load("chat", [])

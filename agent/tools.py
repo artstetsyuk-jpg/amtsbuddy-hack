@@ -1,5 +1,7 @@
 """Tools the agent can call. Each one has a function and a JSON schema."""
 
+from pathlib import Path
+
 from agent import booking
 from agent import facts
 from agent import submission_pack
@@ -389,7 +391,7 @@ def run_tool(name, args):
                 "address_on_doc": d.get("address"),
             }
             path = d.get("file_path")
-            if path:
+            if path and Path(path).suffix.lower() == ".pdf":
                 extracted = preflight.extract_document_fields(path)
                 for key, value in extracted.items():
                     if value not in (None, "") and not doc.get(key):

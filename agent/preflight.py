@@ -1022,6 +1022,8 @@ def _parse_eur_token(token):
 def extract_document_fields(pdf_path):
     """Best-effort fields from demo-PDF labels. Missing fields stay None."""
     fields = dict(_EMPTY_FIELDS)
+    if Path(pdf_path).suffix.lower() != ".pdf":
+        return fields
     try:
         from pypdf import PdfReader
         reader = PdfReader(str(pdf_path))
