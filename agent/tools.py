@@ -1,6 +1,7 @@
 """Tools the agent can call. Each one has a function and a JSON schema."""
 
 from agent import booking
+from agent import facts
 from agent import gmail
 from agent import letter_decoder
 from agent import preflight
@@ -242,6 +243,7 @@ TOOLS = [
 
 TOOLS.append(letter_decoder.TOOL_SCHEMA)
 TOOLS.append(preflight.TOOL_SCHEMA)
+TOOLS.append(facts.TOOL_SCHEMA)
 
 
 def get_plan():
@@ -367,6 +369,8 @@ def add_step(key):
 
 
 def run_tool(name, args):
+    if name == "lookup_facts":
+        return facts.run_tool(args, storage.get_profile())
     if name == "decode_letter":
         args = dict(args or {})
         args.setdefault("vault_doc_types", [d.get("type") for d in storage.list_documents()])
