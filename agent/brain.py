@@ -24,14 +24,15 @@ def _endpoint():
     return base + "/chat/completions"
 
 
-def llm_call(messages, tool_defs):
+def llm_call(messages, tool_defs=None):
     """POST chat completions. On 429/500/503 wait 5s, then 15s, then stop."""
     payload = {
         "model": config.GROK_MODEL,
         "messages": messages,
-        "tools": tool_defs,
-        "tool_choice": "auto",
     }
+    if tool_defs is not None:
+        payload["tools"] = tool_defs
+        payload["tool_choice"] = "auto"
     headers = {
         "Authorization": "Bearer " + config.XAI_API_KEY,
         "Content-Type": "application/json",

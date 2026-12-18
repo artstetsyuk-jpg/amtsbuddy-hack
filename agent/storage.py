@@ -75,7 +75,19 @@ def list_documents():
         return _load("vault", [])
 
 
-def add_document(doc_type, title, file_path, valid_until=None, address=None, doc_id=None):
+def add_document(
+    doc_type,
+    title,
+    file_path,
+    valid_until=None,
+    address=None,
+    doc_id=None,
+    issue_date=None,
+    classified_as=None,
+    summary=None,
+    replaced=False,
+    reference_number=None,
+):
     document = {
         "id": doc_id or uuid.uuid4().hex,
         "type": doc_type,
@@ -84,12 +96,32 @@ def add_document(doc_type, title, file_path, valid_until=None, address=None, doc
         "valid_until": valid_until,
         "address": address,
         "uploaded_at": _now(),
+        "replaced": replaced,
     }
+    if issue_date:
+        document["issue_date"] = issue_date
+    if classified_as:
+        document["classified_as"] = classified_as
+    if summary:
+        document["summary"] = summary
+    if reference_number:
+        document["reference_number"] = reference_number
     with LOCK:
         documents = _load("vault", [])
         documents.append(document)
         _save("vault", documents)
     return document
+
+
+def update_document(doc_id, **changes):
+    with LOCK:
+        documents = _load("vault", [])
+        for document in documents:
+            if document.get("id") == doc_id:
+                document.update(changes)
+                _save("vault", documents)
+                return document
+    return None
 
 
 def delete_document(doc_id):

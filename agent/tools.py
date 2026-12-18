@@ -1,5 +1,6 @@
 """Tools the agent can call. Each one has a function and a JSON schema."""
 
+from agent import intake
 from agent import knowledge
 from agent import storage
 
@@ -140,6 +141,45 @@ TOOLS = [
                 "type": "object",
                 "properties": {"key": {"type": "string"}},
                 "required": ["key"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "read_file",
+            "description": "Read a PDF, JPG, PNG or TXT file. Images are sent to the model as images.",
+            "parameters": {
+                "type": "object",
+                "properties": {"path": {"type": "string"}},
+                "required": ["path"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "classify_document",
+            "description": "Classify document text. Email addresses and dates must be copied from the text, never guessed.",
+            "parameters": {
+                "type": "object",
+                "properties": {"text": {"type": "string"}},
+                "required": ["text"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "receive_file",
+            "description": "Read a file the person sent, save it in the vault, and if it is an official letter link it to the plan.",
+            "parameters": {
+                "type": "object",
+                "properties": {"path": {"type": "string"}},
+                "required": ["path"],
                 "additionalProperties": False,
             },
         },
@@ -302,4 +342,10 @@ def run_tool(name, args):
         return lookup_rules(args.get("topic"))
     if name == "add_step":
         return add_step(args.get("key"))
+    if name == "read_file":
+        return intake.read_file(args.get("path"))
+    if name == "classify_document":
+        return intake.classify_document(args.get("text") or "")
+    if name == "receive_file":
+        return intake.receive_file(args.get("path"))
     return {"error": f"unknown tool: {name}"}
